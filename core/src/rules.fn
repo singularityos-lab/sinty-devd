@@ -1,0 +1,470 @@
+package sinty.devd
+
+import linux
+import std.format
+import std.fs
+import std.text
+import sysfiles
+import texts
+
+// Names the operators of a rule by their number: `==`, `!=`, `=`, `+=`,
+// `-=` and `:=`.
+fn opText(op u64) String {
+    if op == 0 return "=="
+    if op == 1 return "!="
+    if op == 2 return "="
+    if op == 3 return "+="
+    if op == 4 return "-="
+    ":="
+}
+
+// The rules of a system, read once and applied to every device.
+//
+// The tokens of all the rules are kept side by side: the key, the
+// attribute between braces, the operator and the value of each. A rule
+// is the run of tokens it owns, with the file and the line it came
+// from, its label, and the rule a `GOTO` continues at.
+struct Rules {
+    keys texts.List
+    attrs texts.List
+    values texts.List
+    // Holds the operator of each token as one digit.
+    ops String
+    files texts.List
+    labels texts.List
+    gotos texts.List
+    // Holds four numbers of ten digits for each rule: its first token,
+    // how many it has, its line, and one more than the rule its `GOTO`
+    // continues at.
+    table String
+    // Lists what could not be read, as `file:line: reason`.
+    Skipped texts.List
+
+    // Counts the rules.
+    fn Len(self) i32 {
+        self.files.Len()
+    }
+
+    fn field(self, rule i32, which u64) i64 {
+        var offset u64 = which * 10
+        var left = rule
+        while left > 0 {
+            offset += 40
+            left -= 1
+        }
+        var value i64 = 0
+        var index u64 = 0
+        while index < 10 {
+            value = value * 10
+            var digit = texts.ByteAt(self.table, offset + index) - 48
+            while digit > 0 {
+                value += 1
+                digit -= 1
+            }
+            index += 1
+        }
+        value
+    }
+
+    // Returns the position of the first token of a rule.
+    fn First(self, rule i32) i64 {
+        self.field(rule, 0)
+    }
+
+    // Counts the tokens of a rule.
+    fn Tokens(self, rule i32) i64 {
+        self.field(rule, 1)
+    }
+
+    // Returns the line a rule starts at.
+    fn Line(self, rule i32) i64 {
+        self.field(rule, 2)
+    }
+
+    // Returns the rule a `GOTO` continues at, or -1.
+    fn GotoAt(self, rule i32) i64 {
+        self.field(rule, 3) - 1
+    }
+}
+
+fn noRules() Rules {
+    Rules {
+        keys = texts.NewList()
+        attrs = texts.NewList()
+        values = texts.NewList()
+        ops = ""
+        files = texts.NewList()
+        labels = texts.NewList()
+        gotos = texts.NewList()
+        table = ""
+        Skipped = texts.NewList()
+    }
+}
+
+fn ten(value i64) String {
+    var out = format.I64(value)
+    while text.ByteLen(out) < 10 {
+        out = "0" + out
+    }
+    out
+}
+
+fn keyByte(code u64) bool {
+    const upper = code >= 65 && code <= 90
+    const lower = code >= 97 && code <= 122
+    const digit = code >= 48 && code <= 57
+    upper || lower || digit || code == 95
+}
+
+fn blank(code u64) bool {
+    code == 32 || code == 9
+}
+
+// One rule as it is read: its tokens, a NUL byte after each part.
+struct reading {
+    keys texts.List
+    attrs texts.List
+    values texts.List
+    ops String
+    label String
+    target String
+    // Says why the line could not be read; empty when it could.
+    failure String
+}
+
+fn newReading() reading {
+    reading {
+        keys = texts.NewList()
+        attrs = texts.NewList()
+        values = texts.NewList()
+        ops = ""
+        label = ""
+        target = ""
+        failure = ""
+    }
+}
+
+// Reads the operator at a position: its number, and its width in the
+// high part; 99 when there is none.
+fn opAt(line String, at u64) u64 {
+    const first = texts.ByteAt(line, at)
+    const second = texts.ByteAt(line, at + 1)
+    const size = text.ByteLen(line)
+    if at >= size return 99
+    const pair = at + 1 < size && second == 61
+    if pair && first == 61 return 0
+    if pair && first == 33 return 1
+    if pair && first == 43 return 3
+    if pair && first == 45 return 4
+    if pair && first == 58 return 5
+    if first == 61 return 2
+    99
+}
+
+// The value between quotes that starts at a position, and where the
+// text goes on after it.
+struct quoted {
+    value String
+    next u64
+    closed bool
+}
+
+fn readValue(line String, start u64) quoted {
+    const size = text.ByteLen(line)
+    var out = ""
+    var from = start
+    var index = start
+    while index < size {
+        const code = texts.ByteAt(line, index)
+        const next = texts.ByteAt(line, index + 1)
+        if code == 92 && index + 1 < size && (next == 34 || next == 92) {
+            out += texts.Slice(line, from, index)
+            from = index + 1
+            index += 2
+            continue
+        }
+        if code == 34 {
+            out += texts.Slice(line, from, index)
+            return quoted { value = out next = index + 1 closed = true }
+        }
+        index += 1
+    }
+    quoted { value = out next = size closed = false }
+}
+
+// One token of a rule as it is read, and where the line goes on.
+struct token {
+    key String
+    braced String
+    op u64
+    value String
+    next u64
+    // Says why the token could not be read; empty when it could.
+    failure String
+}
+
+fn badToken(reason String) token {
+    token { key = "" braced = "" op = 0 value = "" next = 0 failure = text.Copy(reason) }
+}
+
+fn skipSeparators(line String, from u64) u64 {
+    var index = from
+    while index < text.ByteLen(line) {
+        const code = texts.ByteAt(line, index)
+        if !blank(code) && code != 44 break
+        index += 1
+    }
+    index
+}
+
+fn skipBlanks(line String, from u64) u64 {
+    var index = from
+    while index < text.ByteLen(line) && blank(texts.ByteAt(line, index)) {
+        index += 1
+    }
+    index
+}
+
+// Reads the `OP"value"` half of a token, after its key and attribute.
+fn tokenValue(line String, key String, braced String, from u64) token {
+    const size = text.ByteLen(line)
+    var index = skipBlanks(line, from)
+    const op = opAt(line, index)
+    if op == 99 return badToken("missing operator after " + key)
+    index += 2
+    if op == 2 {
+        index -= 1
+    }
+    index = skipBlanks(line, index)
+    if index >= size || texts.ByteAt(line, index) != 34 {
+        return badToken("value of " + key + " is not quoted")
+    }
+    const read = readValue(line, index + 1)
+    if !read.closed return badToken("unterminated value of " + key)
+    token {
+        key = text.Copy(key)
+        braced = text.Copy(braced)
+        op = op
+        value = text.Copy(read.value)
+        next = read.next
+        failure = ""
+    }
+}
+
+// Reads one `KEY{attribute}OP"value"` token that starts at a position.
+fn tokenAt(line String, start u64) token {
+    const size = text.ByteLen(line)
+    var index = start
+    while index < size && keyByte(texts.ByteAt(line, index)) {
+        index += 1
+    }
+    const key = texts.Slice(line, start, index)
+    if key == "" {
+        return badToken("expected a key at " + texts.Quoted(texts.Slice(line, start, size)))
+    }
+    if index >= size || texts.ByteAt(line, index) != 123 return tokenValue(line, key, "", index)
+    const closing = text.Find(texts.Slice(line, index, size), "}")
+    match closing {
+        None: badToken("unterminated attribute in " + key)
+        Some(end): tokenValue(line, key, texts.Slice(line, index + 1, index + end), index + end + 1)
+    }
+}
+
+// Reads one rule: `KEY{attribute}OP"value"` tokens with commas or
+// blanks between them, up to a `#` that starts a comment.
+fn parseLine(line String) reading {
+    var rule = newReading()
+    const size = text.ByteLen(line)
+    var index u64 = 0
+    while true {
+        index = skipSeparators(line, index)
+        if index >= size || texts.ByteAt(line, index) == 35 return rule
+        const read = tokenAt(line, index)
+        if read.failure != "" {
+            rule.failure = text.Copy(read.failure)
+            return rule
+        }
+        index = read.next
+        if read.key == "LABEL" {
+            rule.label = text.Copy(read.value)
+        }
+        if read.key == "GOTO" {
+            rule.target = text.Copy(read.value)
+        }
+        rule.keys.Append(text.Copy(read.key))
+        rule.attrs.Append(text.Copy(read.braced))
+        rule.values.Append(text.Copy(read.value))
+        rule.ops += texts.Slice("012345", read.op, read.op + 1)
+    }
+    rule
+}
+
+methods Rules {
+    fn add(&self, rule reading, file String, line i64) void {
+        const first = self.keys.Len()
+        var index = 0
+        while index < rule.keys.Len() {
+            self.keys.Append(rule.keys.At(index))
+            self.attrs.Append(rule.attrs.At(index))
+            self.values.Append(rule.values.At(index))
+            index += 1
+        }
+        self.ops += rule.ops
+        self.files.Append(text.Copy(file))
+        self.labels.Append(text.Copy(rule.label))
+        self.gotos.Append(text.Copy(rule.target))
+        var start i64 = 0
+        var count i64 = 0
+        var left = first
+        while left > 0 {
+            start += 1
+            left -= 1
+        }
+        left = rule.keys.Len()
+        while left > 0 {
+            count += 1
+            left -= 1
+        }
+        self.table += ten(start) + ten(count) + ten(line) + ten(0)
+    }
+
+    // Reads the rules of a file's text. A rule may go on over lines that
+    // end in a backslash; empty lines and lines that start with `#` are
+    // passed over. A line that cannot be read is listed and left out.
+    fn parse(&self, content String, name String) void {
+        const lines = texts.Split(content, 10)
+        var pending = ""
+        var open = false
+        var start i64 = 0
+        var number i64 = 0
+        var index = 0
+        var last = lines.Len()
+        if last > 0 && lines.At(last - 1) == "" {
+            last -= 1
+        }
+        while index < last {
+            const trimmed = texts.Trim(lines.At(index))
+            index += 1
+            number += 1
+            if !open {
+                if trimmed == "" || text.StartsWith(trimmed, "#") continue
+                start = number
+            }
+            if text.EndsWith(trimmed, "\\") {
+                pending += texts.Slice(trimmed, 0, text.ByteLen(trimmed) - 1) + " "
+                open = true
+                continue
+            }
+            const whole = pending + trimmed
+            pending = ""
+            open = false
+            const rule = parseLine(whole)
+            if rule.failure != "" {
+                self.Skipped.Append(name + ":" + format.I64(start) + ": " + rule.failure)
+                continue
+            }
+            if rule.keys.Len() == 0 continue
+            self.add(rule, name, start)
+        }
+    }
+
+    // Returns one more than the rule the `GOTO` of a rule continues at:
+    // the first later rule of the same file that carries its label; 0
+    // when there is none.
+    fn target(self, rule i32) i64 {
+        const wanted = self.gotos.At(rule)
+        if wanted == "" return 0
+        var later = rule + 1
+        var number i64 = 2
+        var left = rule
+        while left > 0 {
+            number += 1
+            left -= 1
+        }
+        while later < self.Len() && self.files.At(later) == self.files.At(rule) {
+            if self.labels.At(later) == wanted return number
+            later += 1
+            number += 1
+        }
+        0
+    }
+
+    // Works out where each `GOTO` continues.
+    fn resolve(&self) void {
+        var table = ""
+        var rule = 0
+        while rule < self.Len() {
+            const base = ten(self.First(rule)) + ten(self.Tokens(rule)) + ten(self.Line(rule))
+            table += base + ten(self.target(rule))
+            rule += 1
+        }
+        self.table = table
+    }
+}
+
+// Lists the directories rules are read from, later ones first in
+// precedence.
+fn DefaultDirs() texts.List {
+    texts.Fields("/usr/lib/udev/rules.d /lib/udev/rules.d /etc/udev/rules.d /run/udev/rules.d")
+}
+
+fn masked(path String) bool {
+    const resolved = linux.ResolvePath(path) else {
+        return false
+    }
+    resolved == "/dev/null"
+}
+
+// Reads the rules of some directories. A file takes the place of one
+// with the same name in an earlier directory, and a link to `/dev/null`
+// switches a name off. The files are read in the order of their names.
+fn LoadDirs(roots texts.List) Rules {
+    var names = texts.NewList()
+    var paths = texts.NewList()
+    var root = 0
+    while root < roots.Len() {
+        const directory = roots.At(root)
+        root += 1
+        const entries = sysfiles.Children(directory)
+        var index = 0
+        while index < entries.Len() {
+            const name = entries.At(index)
+            index += 1
+            const full = directory + "/" + name
+            if !text.EndsWith(name, ".rules") || isDirectory(full) continue
+            var path = text.Copy(full)
+            if masked(full) {
+                path = ""
+            }
+            const known = names.Find(name)
+            if known >= 0 {
+                names = names.WithoutAt(known)
+                paths = paths.WithoutAt(known)
+            }
+            names.Append(text.Copy(name))
+            paths.Append(text.Copy(path))
+        }
+    }
+    var set = noRules()
+    const ordered = names.Sorted()
+    var index = 0
+    while index < ordered.Len() {
+        const path = paths.At(names.Find(ordered.At(index)))
+        index += 1
+        if path == "" continue
+        const content = fs.ReadTextSync(path, 16777216) else {
+            set.Skipped.Append(path + ":0: cannot read the file")
+            continue
+        }
+        set.parse(content, path)
+    }
+    set.resolve()
+    set
+}
+
+fn isDirectory(path String) bool {
+    const status = linux.LinkStatus(path) else {
+        return false
+    }
+    status.IsDirectory()
+}

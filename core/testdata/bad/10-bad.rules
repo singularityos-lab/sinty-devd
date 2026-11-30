@@ -1,0 +1,8 @@
+KERNEL=="ok"
+BROKEN
+KERNEL="x" MODE=0660
+KEY{unterminated=="x"
+NAME=="a" , NAME=="unterminated
+=="nokey"
+KERNEL=="fine", \
+  MODE="0600"

@@ -1,0 +1,36 @@
+0 rules/10-odd.rules:3 label="" goto="" at=-1
+  KERNEL{} == "sd*"
+  SUBSYSTEM{} == "block"
+  ATTR{queue/rotational} == "0"
+  SYMLINK{} += "disk/by-test/%k"
+  ENV{ID_TEST} = "a \"quoted\" \\ value"
+1 rules/10-odd.rules:6 label="" goto="end" at=3
+  ACTION{} != "add|change"
+  GOTO{} = "end"
+2 rules/10-odd.rules:7 label="" goto="" at=-1
+  ENV{X} := "final"
+  OPTIONS{} += "link_priority=100"
+3 rules/10-odd.rules:8 label="end" goto="" at=-1
+  LABEL{} = "end"
+4 rules/10-odd.rules:9 label="" goto="nowhere" at=-1
+  GOTO{} = "nowhere"
+5 rules/10-odd.rules:10 label="" goto="" at=-1
+  TAG{} -= "gone"
+  RUN{builtin} += "kmod load"
+  IMPORT{program} = "/bin/true %p"
+6 rules/10-odd.rules:11 label="" goto="" at=-1
+  KERNEL{} == "a"
+  KERNEL{} == "b"
+  NAME{} = "x\\ty"
+7 rules/10-odd.rules:12 label="" goto="" at=-1
+  ENV{a b} == "c{d}"
+  ATTR{x} = "with # hash"
+8 rules/20-second.rules:1 label="" goto="end" at=10
+  GOTO{} = "end"
+9 rules/20-second.rules:2 label="" goto="" at=-1
+  SUBSYSTEM{} == "net"
+  NAME{} = "lan%n"
+10 rules/20-second.rules:3 label="end" goto="" at=-1
+  LABEL{} = "end"
+11 rules/20-second.rules:4 label="end" goto="" at=-1
+  LABEL{} = "end"

@@ -1,0 +1,1 @@
+error: bad/10-bad.rules:2: missing operator after BROKEN; bad/10-bad.rules:3: value of MODE is not quoted; bad/10-bad.rules:4: unterminated attribute in KEY; bad/10-bad.rules:5: unterminated value of NAME; bad/10-bad.rules:6: expected a key at "==\"nokey\""

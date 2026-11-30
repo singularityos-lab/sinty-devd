@@ -1,0 +1,130 @@
+package sinty.devd
+
+import std.env
+import std.format
+import std.fs
+import std.text
+import sysfiles
+import texts
+
+fn scratch() String {
+    const configured = env.Get("TMPDIR") else {
+        return "/tmp"
+    }
+    match configured {
+        None: "/tmp"
+        Some(path): text.Copy(path)
+    }
+}
+
+// Writes rules the way the reference prints them.
+fn dumped(set Rules) String {
+    var out = ""
+    var rule = 0
+    while rule < set.Len() {
+        out += format.I32(rule) + " " + set.files.At(rule) + ":" + format.I64(set.Line(rule)) +
+            " label=" + texts.Quoted(set.labels.At(rule)) + " goto=" +
+            texts.Quoted(set.gotos.At(rule)) + " at=" + format.I64(set.GotoAt(rule)) + "\n"
+        var token = set.First(rule)
+        const end = token + set.Tokens(rule)
+        var at = 0
+        var left = token
+        while left > 0 {
+            at += 1
+            left -= 1
+        }
+        while token < end {
+            var op u64 = texts.ByteAt(set.ops, positive(token)) - 48
+            out += "  " + set.keys.At(at) + "{" + set.attrs.At(at) + "} " + opText(op) + " " +
+                texts.Quoted(set.values.At(at)) + "\n"
+            token += 1
+            at += 1
+        }
+        rule += 1
+    }
+    out
+}
+
+fn positive(value i64) u64 {
+    var out u64 = 0
+    var left = value
+    while left > 0 {
+        out += 1
+        left -= 1
+    }
+    out
+}
+
+fn reference(name String) String {
+    const wanted = fs.ReadTextSync("testdata/" + name, 16777216) else {
+        panic("no reference " + name)
+    }
+    wanted
+}
+
+fn keep(name String, content String) void {
+    const written = sysfiles.WriteAtomic(scratch() + "/" + name, content, 420)
+    match written {
+        Ok: {}
+        Err(reason): panic(reason)
+    }
+}
+
+test "rules with unusual spelling are read as the reference reads them" {
+    const set = LoadDirs(texts.Fields("testdata/rules"))
+    const got = texts.Replace(dumped(set), " testdata/rules/", " rules/")
+    if got != reference("rules-odd.txt") {
+        keep("devd-odd.txt", got)
+    }
+    expect(got == reference("rules-odd.txt") && set.Skipped.Len() == 0)
+}
+
+test "lines that cannot be read are listed and the others kept" {
+    const set = LoadDirs(texts.Fields("testdata/bad"))
+    const listed = texts.Replace(texts.Join(set.Skipped, "; "), "testdata/bad/", "bad/")
+    const got = "error: " + listed + "\n"
+    if got != reference("rules-bad.txt") {
+        keep("devd-bad.txt", got)
+    }
+    expect(got == reference("rules-bad.txt") && set.Len() == 2)
+}
+
+test "the rules of the system are read as the reference reads them" {
+    if !sysfiles.Exists("/usr/lib/udev/rules.d") return
+    const set = LoadDirs(texts.Fields("/usr/lib/udev/rules.d"))
+    const got = dumped(set)
+    if got != reference("rules-system.txt") {
+        keep("devd-system.txt", got)
+    }
+    expect(got == reference("rules-system.txt"))
+}
+
+test "patterns match values as the reference matches them" {
+    const patterns = texts.Split(reference("glob.txt.patterns"), 10)
+    const values = texts.Split(reference("glob.txt.values"), 10)
+    var got = ""
+    var index = 0
+    while index + 1 < patterns.Len() {
+        const pattern = patterns.At(index)
+        index += 1
+        var hits = texts.NewList()
+        var value = 0
+        while value + 1 < values.Len() {
+            if Glob(pattern, values.At(value)) {
+                hits.Append(format.I32(value))
+            }
+            value += 1
+        }
+        got += texts.Quoted(pattern) + " " + texts.Join(hits, ",") + "\n"
+    }
+    const whole = reference("glob.txt")
+    const cut = text.Find(whole, "values [")
+    const wanted = match cut {
+        Some(at): texts.Slice(whole, 0, at)
+        None: whole
+    }
+    if got != wanted {
+        keep("devd-glob.txt", got)
+    }
+    expect(got == wanted)
+}

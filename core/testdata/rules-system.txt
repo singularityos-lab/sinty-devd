@@ -1,0 +1,3542 @@
+0 /usr/lib/udev/rules.d/40-vm-hotadd.rules:2 label="" goto="vm_hotadd_apply" at=3
+  ATTR{[dmi/id]sys_vendor} == "Microsoft Corporation"
+  ATTR{[dmi/id]product_name} == "Virtual Machine"
+  GOTO{} = "vm_hotadd_apply"
+1 /usr/lib/udev/rules.d/40-vm-hotadd.rules:3 label="" goto="vm_hotadd_apply" at=3
+  ATTR{[dmi/id]sys_vendor} == "Xen"
+  GOTO{} = "vm_hotadd_apply"
+2 /usr/lib/udev/rules.d/40-vm-hotadd.rules:4 label="" goto="vm_hotadd_end" at=6
+  GOTO{} = "vm_hotadd_end"
+3 /usr/lib/udev/rules.d/40-vm-hotadd.rules:6 label="vm_hotadd_apply" goto="" at=-1
+  LABEL{} = "vm_hotadd_apply"
+4 /usr/lib/udev/rules.d/40-vm-hotadd.rules:9 label="" goto="" at=-1
+  SUBSYSTEM{} == "memory"
+  ACTION{} == "add"
+  DEVPATH{} == "/devices/system/memory/memory[0-9]*"
+  TEST{} == "state"
+  ATTR{state} != "online"
+  ATTR{state} = "online"
+5 /usr/lib/udev/rules.d/40-vm-hotadd.rules:12 label="" goto="" at=-1
+  SUBSYSTEM{} == "cpu"
+  ACTION{} == "add"
+  DEVPATH{} == "/devices/system/cpu/cpu[0-9]*"
+  TEST{} == "online"
+  ATTR{online} != "1"
+  ATTR{online} = "1"
+6 /usr/lib/udev/rules.d/40-vm-hotadd.rules:14 label="vm_hotadd_end" goto="" at=-1
+  LABEL{} = "vm_hotadd_end"
+7 /usr/lib/udev/rules.d/50-firmware.rules:3 label="" goto="" at=-1
+  SUBSYSTEM{} == "firmware"
+  ACTION{} == "add"
+  ATTR{loading} = "-1"
+8 /usr/lib/udev/rules.d/50-udev-default.rules:4 label="" goto="" at=-1
+  ACTION{} == "remove"
+  ENV{REMOVE_CMD} != ""
+  RUN{} += "$env{REMOVE_CMD}"
+9 /usr/lib/udev/rules.d/50-udev-default.rules:5 label="" goto="default_end" at=83
+  ACTION{} == "remove"
+  GOTO{} = "default_end"
+10 /usr/lib/udev/rules.d/50-udev-default.rules:9 label="" goto="" at=-1
+  SUBSYSTEM{} == "block"
+  KERNEL{} == "md*"
+  ENV{ID_IGNORE_DISKSEQ} = "1"
+11 /usr/lib/udev/rules.d/50-udev-default.rules:11 label="" goto="" at=-1
+  SUBSYSTEM{} == "virtio-ports"
+  KERNEL{} == "vport*"
+  ATTR{name} == "?*"
+  SYMLINK{} += "virtio-ports/$attr{name}"
+12 /usr/lib/udev/rules.d/50-udev-default.rules:13 label="" goto="" at=-1
+  SUBSYSTEM{} == "rtc"
+  GROUP{} = "clock"
+  MODE{} = "0660"
+13 /usr/lib/udev/rules.d/50-udev-default.rules:15 label="" goto="" at=-1
+  SUBSYSTEM{} == "rtc"
+  ATTR{hctosys} == "1"
+  SYMLINK{} += "rtc"
+14 /usr/lib/udev/rules.d/50-udev-default.rules:16 label="" goto="" at=-1
+  SUBSYSTEM{} == "rtc"
+  KERNEL{} == "rtc0"
+  SYMLINK{} += "rtc"
+  OPTIONS{} += "link_priority=-100"
+15 /usr/lib/udev/rules.d/50-udev-default.rules:18 label="" goto="" at=-1
+  SUBSYSTEM{} == "hidraw"
+  IMPORT{builtin} = "hwdb"
+16 /usr/lib/udev/rules.d/50-udev-default.rules:20 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ENV{DEVTYPE} == "usb_device"
+  IMPORT{builtin} = "usb_id"
+  IMPORT{builtin} = "hwdb --subsystem=usb"
+17 /usr/lib/udev/rules.d/50-udev-default.rules:21 label="" goto="" at=-1
+  ENV{MODALIAS} != ""
+  IMPORT{builtin} = "hwdb --subsystem=$env{SUBSYSTEM}"
+18 /usr/lib/udev/rules.d/50-udev-default.rules:30 label="" goto="" at=-1
+  SUBSYSTEM{} == "pci|usb|platform"
+  IMPORT{builtin} = "path_id"
+19 /usr/lib/udev/rules.d/50-udev-default.rules:32 label="" goto="" at=-1
+  SUBSYSTEM{} == "net"
+  IMPORT{builtin} = "net_driver"
+20 /usr/lib/udev/rules.d/50-udev-default.rules:34 label="" goto="" at=-1
+  SUBSYSTEM{} == "ptp"
+  GROUP{} = "clock"
+  MODE{} = "0660"
+21 /usr/lib/udev/rules.d/50-udev-default.rules:35 label="" goto="" at=-1
+  SUBSYSTEM{} == "ptp"
+  ATTR{clock_name} == "KVM virtual PTP"
+  SYMLINK{} += "ptp_kvm"
+22 /usr/lib/udev/rules.d/50-udev-default.rules:36 label="" goto="" at=-1
+  SUBSYSTEM{} == "ptp"
+  ATTR{clock_name} == "hyperv"
+  SYMLINK{} += "ptp_hyperv"
+23 /usr/lib/udev/rules.d/50-udev-default.rules:37 label="" goto="" at=-1
+  SUBSYSTEM{} == "ptp"
+  ATTR{clock_name} == "ptp_vmw"
+  SYMLINK{} += "ptp_vmware"
+24 /usr/lib/udev/rules.d/50-udev-default.rules:38 label="" goto="" at=-1
+  SUBSYSTEM{} == "ptp"
+  ATTR{clock_name} == "s390 Physical Clock"
+  SYMLINK{} += "ptp_s390_physical"
+25 /usr/lib/udev/rules.d/50-udev-default.rules:39 label="" goto="" at=-1
+  SUBSYSTEM{} == "ptp"
+  ATTR{clock_name} == "s390 STCKE Clock"
+  SYMLINK{} += "ptp_s390_stcke"
+26 /usr/lib/udev/rules.d/50-udev-default.rules:41 label="" goto="default_end" at=83
+  ACTION{} != "add"
+  GOTO{} = "default_end"
+27 /usr/lib/udev/rules.d/50-udev-default.rules:43 label="" goto="" at=-1
+  SUBSYSTEM{} == "tty"
+  KERNEL{} == "ptmx"
+  GROUP{} = "tty"
+  MODE{} = "0666"
+28 /usr/lib/udev/rules.d/50-udev-default.rules:44 label="" goto="" at=-1
+  SUBSYSTEM{} == "tty"
+  KERNEL{} == "tty"
+  GROUP{} = "tty"
+  MODE{} = "0666"
+29 /usr/lib/udev/rules.d/50-udev-default.rules:45 label="" goto="" at=-1
+  SUBSYSTEM{} == "tty"
+  KERNEL{} == "tty[0-9]*|hvc[0-9]*|sclp_line[0-9]*|ttysclp[0-9]*|3270/tty[0-9]*"
+  GROUP{} = "tty"
+  MODE{} = "0600"
+30 /usr/lib/udev/rules.d/50-udev-default.rules:46 label="" goto="" at=-1
+  SUBSYSTEM{} == "vc"
+  KERNEL{} == "vcs*|vcsa*"
+  GROUP{} = "tty"
+31 /usr/lib/udev/rules.d/50-udev-default.rules:47 label="" goto="" at=-1
+  KERNEL{} == "tty[A-Z]*[0-9]|ttymxc[0-9]*|pppox[0-9]*|ircomm[0-9]*|noz[0-9]*|rfcomm[0-9]*"
+  GROUP{} = "dialout"
+32 /usr/lib/udev/rules.d/50-udev-default.rules:49 label="" goto="" at=-1
+  SUBSYSTEM{} == "mem"
+  KERNEL{} == "mem|kmem|port"
+  GROUP{} = "kmem"
+  MODE{} = "0640"
+33 /usr/lib/udev/rules.d/50-udev-default.rules:51 label="" goto="" at=-1
+  SUBSYSTEM{} == "input"
+  GROUP{} = "input"
+34 /usr/lib/udev/rules.d/50-udev-default.rules:52 label="" goto="" at=-1
+  SUBSYSTEM{} == "input"
+  KERNEL{} == "js[0-9]*"
+  MODE{} = "0664"
+35 /usr/lib/udev/rules.d/50-udev-default.rules:54 label="" goto="" at=-1
+  SUBSYSTEM{} == "video4linux"
+  GROUP{} = "video"
+36 /usr/lib/udev/rules.d/50-udev-default.rules:55 label="" goto="" at=-1
+  SUBSYSTEM{} == "graphics"
+  GROUP{} = "video"
+37 /usr/lib/udev/rules.d/50-udev-default.rules:56 label="" goto="" at=-1
+  SUBSYSTEM{} == "drm"
+  KERNEL{} != "renderD*"
+  GROUP{} = "video"
+38 /usr/lib/udev/rules.d/50-udev-default.rules:57 label="" goto="" at=-1
+  SUBSYSTEM{} == "dvb"
+  GROUP{} = "video"
+39 /usr/lib/udev/rules.d/50-udev-default.rules:58 label="" goto="" at=-1
+  SUBSYSTEM{} == "media"
+  GROUP{} = "video"
+40 /usr/lib/udev/rules.d/50-udev-default.rules:59 label="" goto="" at=-1
+  SUBSYSTEM{} == "cec"
+  GROUP{} = "video"
+41 /usr/lib/udev/rules.d/50-udev-default.rules:61 label="" goto="" at=-1
+  SUBSYSTEM{} == "drm"
+  KERNEL{} == "renderD*"
+  GROUP{} = "render"
+  MODE{} = "0660"
+42 /usr/lib/udev/rules.d/50-udev-default.rules:62 label="" goto="" at=-1
+  SUBSYSTEM{} == "kfd"
+  GROUP{} = "render"
+  MODE{} = "0660"
+43 /usr/lib/udev/rules.d/50-udev-default.rules:63 label="" goto="" at=-1
+  SUBSYSTEM{} == "accel"
+  GROUP{} = "render"
+  MODE{} = "0660"
+44 /usr/lib/udev/rules.d/50-udev-default.rules:65 label="" goto="" at=-1
+  SUBSYSTEM{} == "misc"
+  KERNEL{} == "sgx_enclave"
+  GROUP{} = "sgx"
+  MODE{} = "0660"
+45 /usr/lib/udev/rules.d/50-udev-default.rules:66 label="" goto="" at=-1
+  SUBSYSTEM{} == "misc"
+  KERNEL{} == "sgx_vepc"
+  GROUP{} = "sgx"
+  MODE{} = "0660"
+46 /usr/lib/udev/rules.d/50-udev-default.rules:71 label="" goto="" at=-1
+  SUBSYSTEM{} == "sound"
+  GROUP{} = "audio"
+  OPTIONS{} += "static_node=snd/seq"
+  OPTIONS{} += "static_node=snd/timer"
+47 /usr/lib/udev/rules.d/50-udev-default.rules:74 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ENV{DEVTYPE} == "usb_device"
+  MODE{} = "0664"
+48 /usr/lib/udev/rules.d/50-udev-default.rules:76 label="" goto="" at=-1
+  SUBSYSTEM{} == "firewire"
+  TEST{} == "units"
+  TEST{} == "model"
+  IMPORT{builtin} = "hwdb 'ieee1394:node:ven$attr{vendor}mo$attr{model}units$attr{units}'"
+49 /usr/lib/udev/rules.d/50-udev-default.rules:79 label="" goto="" at=-1
+  SUBSYSTEM{} == "firewire"
+  TEST{} == "units"
+  TEST{} != "model"
+  IMPORT{builtin} = "hwdb 'ieee1394:node:ven$attr{vendor}units$attr{units}'"
+50 /usr/lib/udev/rules.d/50-udev-default.rules:82 label="" goto="" at=-1
+  SUBSYSTEM{} == "firewire"
+  TEST{} == "units"
+  ENV{IEEE1394_UNIT_FUNCTION_MIDI} == "1"
+  GROUP{} = "audio"
+51 /usr/lib/udev/rules.d/50-udev-default.rules:83 label="" goto="" at=-1
+  SUBSYSTEM{} == "firewire"
+  TEST{} == "units"
+  ENV{IEEE1394_UNIT_FUNCTION_AUDIO} == "1"
+  GROUP{} = "audio"
+52 /usr/lib/udev/rules.d/50-udev-default.rules:84 label="" goto="" at=-1
+  SUBSYSTEM{} == "firewire"
+  TEST{} == "units"
+  ENV{IEEE1394_UNIT_FUNCTION_VIDEO} == "1"
+  GROUP{} = "video"
+53 /usr/lib/udev/rules.d/50-udev-default.rules:86 label="" goto="" at=-1
+  KERNEL{} == "parport[0-9]*"
+  GROUP{} = "lp"
+54 /usr/lib/udev/rules.d/50-udev-default.rules:87 label="" goto="" at=-1
+  SUBSYSTEM{} == "printer"
+  KERNEL{} == "lp*"
+  GROUP{} = "lp"
+55 /usr/lib/udev/rules.d/50-udev-default.rules:88 label="" goto="" at=-1
+  SUBSYSTEM{} == "ppdev"
+  GROUP{} = "lp"
+56 /usr/lib/udev/rules.d/50-udev-default.rules:89 label="" goto="" at=-1
+  KERNEL{} == "lp[0-9]*"
+  GROUP{} = "lp"
+57 /usr/lib/udev/rules.d/50-udev-default.rules:90 label="" goto="" at=-1
+  KERNEL{} == "irlpt[0-9]*"
+  GROUP{} = "lp"
+58 /usr/lib/udev/rules.d/50-udev-default.rules:91 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ENV{DEVTYPE} == "usb_device"
+  ENV{ID_USB_INTERFACES} == "*:0701??:*"
+  GROUP{} = "lp"
+59 /usr/lib/udev/rules.d/50-udev-default.rules:93 label="" goto="" at=-1
+  SUBSYSTEM{} == "block"
+  GROUP{} = "disk"
+60 /usr/lib/udev/rules.d/50-udev-default.rules:94 label="" goto="" at=-1
+  SUBSYSTEM{} == "block"
+  KERNEL{} == "sr[0-9]*"
+  GROUP{} = "cdrom"
+61 /usr/lib/udev/rules.d/50-udev-default.rules:95 label="" goto="" at=-1
+  SUBSYSTEM{} == "scsi_generic"
+  SUBSYSTEMS{} == "scsi"
+  ATTRS{type} == "4|5"
+  GROUP{} = "cdrom"
+62 /usr/lib/udev/rules.d/50-udev-default.rules:96 label="" goto="" at=-1
+  KERNEL{} == "sch[0-9]*"
+  GROUP{} = "cdrom"
+63 /usr/lib/udev/rules.d/50-udev-default.rules:97 label="" goto="" at=-1
+  KERNEL{} == "pktcdvd[0-9]*"
+  GROUP{} = "cdrom"
+64 /usr/lib/udev/rules.d/50-udev-default.rules:98 label="" goto="" at=-1
+  KERNEL{} == "pktcdvd"
+  GROUP{} = "cdrom"
+65 /usr/lib/udev/rules.d/50-udev-default.rules:100 label="" goto="" at=-1
+  SUBSYSTEM{} == "scsi_generic|scsi_tape"
+  SUBSYSTEMS{} == "scsi"
+  ATTRS{type} == "1|8"
+  GROUP{} = "tape"
+66 /usr/lib/udev/rules.d/50-udev-default.rules:101 label="" goto="" at=-1
+  SUBSYSTEM{} == "scsi_generic"
+  SUBSYSTEMS{} == "scsi"
+  ATTRS{type} == "0"
+  GROUP{} = "disk"
+67 /usr/lib/udev/rules.d/50-udev-default.rules:102 label="" goto="" at=-1
+  KERNEL{} == "qft[0-9]*|nqft[0-9]*|zqft[0-9]*|nzqft[0-9]*|rawqft[0-9]*|nrawqft[0-9]*"
+  GROUP{} = "disk"
+68 /usr/lib/udev/rules.d/50-udev-default.rules:103 label="" goto="" at=-1
+  KERNEL{} == "loop-control"
+  GROUP{} = "disk"
+  OPTIONS{} += "static_node=loop-control"
+69 /usr/lib/udev/rules.d/50-udev-default.rules:104 label="" goto="" at=-1
+  KERNEL{} == "btrfs-control"
+  GROUP{} = "disk"
+70 /usr/lib/udev/rules.d/50-udev-default.rules:105 label="" goto="" at=-1
+  KERNEL{} == "rawctl"
+  GROUP{} = "disk"
+71 /usr/lib/udev/rules.d/50-udev-default.rules:106 label="" goto="" at=-1
+  SUBSYSTEM{} == "raw"
+  KERNEL{} == "raw[0-9]*"
+  GROUP{} = "disk"
+72 /usr/lib/udev/rules.d/50-udev-default.rules:107 label="" goto="" at=-1
+  SUBSYSTEM{} == "aoe"
+  GROUP{} = "disk"
+  MODE{} = "0220"
+73 /usr/lib/udev/rules.d/50-udev-default.rules:108 label="" goto="" at=-1
+  SUBSYSTEM{} == "aoe"
+  KERNEL{} == "err"
+  MODE{} = "0440"
+74 /usr/lib/udev/rules.d/50-udev-default.rules:110 label="" goto="" at=-1
+  KERNEL{} == "rfkill"
+  MODE{} = "0664"
+75 /usr/lib/udev/rules.d/50-udev-default.rules:111 label="" goto="" at=-1
+  KERNEL{} == "tun"
+  MODE{} = "0666"
+  OPTIONS{} += "static_node=net/tun"
+76 /usr/lib/udev/rules.d/50-udev-default.rules:113 label="" goto="" at=-1
+  KERNEL{} == "fuse"
+  MODE{} = "0666"
+  OPTIONS{} += "static_node=fuse"
+77 /usr/lib/udev/rules.d/50-udev-default.rules:116 label="" goto="" at=-1
+  KERNEL{} == "kvm"
+  GROUP{} = "kvm"
+  MODE{} = "0660"
+  OPTIONS{} += "static_node=kvm"
+78 /usr/lib/udev/rules.d/50-udev-default.rules:118 label="" goto="" at=-1
+  KERNEL{} == "vfio"
+  MODE{} = "0666"
+  OPTIONS{} += "static_node=vfio/vfio"
+79 /usr/lib/udev/rules.d/50-udev-default.rules:120 label="" goto="" at=-1
+  KERNEL{} == "vsock"
+  MODE{} = "0666"
+80 /usr/lib/udev/rules.d/50-udev-default.rules:121 label="" goto="" at=-1
+  KERNEL{} == "vhost-vsock"
+  GROUP{} = "kvm"
+  MODE{} = "0660"
+  OPTIONS{} += "static_node=vhost-vsock"
+81 /usr/lib/udev/rules.d/50-udev-default.rules:123 label="" goto="" at=-1
+  KERNEL{} == "vhost-net"
+  GROUP{} = "kvm"
+  MODE{} = "0660"
+  OPTIONS{} += "static_node=vhost-net"
+82 /usr/lib/udev/rules.d/50-udev-default.rules:125 label="" goto="" at=-1
+  KERNEL{} == "udmabuf"
+  GROUP{} = "kvm"
+83 /usr/lib/udev/rules.d/50-udev-default.rules:127 label="default_end" goto="" at=-1
+  LABEL{} = "default_end"
+84 /usr/lib/udev/rules.d/60-autosuspend.rules:3 label="" goto="autosuspend_end" at=89
+  ACTION{} != "add"
+  GOTO{} = "autosuspend_end"
+85 /usr/lib/udev/rules.d/60-autosuspend.rules:6 label="" goto="autosuspend_end" at=89
+  SUBSYSTEM{} == "i2c"
+  ATTR{name} == "cyapa"
+  ATTR{power/control} = "on"
+  GOTO{} = "autosuspend_end"
+86 /usr/lib/udev/rules.d/60-autosuspend.rules:11 label="" goto="" at=-1
+  ENV{ID_AUTOSUSPEND} == "1"
+  TEST{} == "power/control"
+  ATTR{power/control} = "auto"
+87 /usr/lib/udev/rules.d/60-autosuspend.rules:15 label="" goto="" at=-1
+  ENV{ID_PERSIST} == "0"
+  TEST{} == "power/persist"
+  ATTR{power/persist} = "0"
+88 /usr/lib/udev/rules.d/60-autosuspend.rules:19 label="" goto="" at=-1
+  ENV{ID_AUTOSUSPEND_DELAY_MS} != ""
+  TEST{} == "power/control"
+  ATTR{power/autosuspend_delay_ms} = "$env{ID_AUTOSUSPEND_DELAY_MS}"
+89 /usr/lib/udev/rules.d/60-autosuspend.rules:22 label="autosuspend_end" goto="" at=-1
+  LABEL{} = "autosuspend_end"
+90 /usr/lib/udev/rules.d/60-block.rules:4 label="" goto="" at=-1
+  ACTION{} == "add"
+  SUBSYSTEM{} == "module"
+  KERNEL{} == "block"
+  ATTR{parameters/events_dfl_poll_msecs} == "0"
+  ATTR{parameters/events_dfl_poll_msecs} = "2000"
+91 /usr/lib/udev/rules.d/60-block.rules:8 label="" goto="" at=-1
+  ACTION{} == "change"
+  SUBSYSTEM{} == "scsi"
+  ENV{DEVTYPE} == "scsi_device"
+  TEST{} == "block"
+  ATTR{block/*/uevent} = "change"
+92 /usr/lib/udev/rules.d/60-block.rules:11 label="" goto="" at=-1
+  ACTION{} != "remove"
+  SUBSYSTEM{} == "block"
+  KERNEL{} == "loop*|mmcblk*[0-9]|msblk*[0-9]|mspblk*[0-9]|nvme*|sd*|vd*|xvd*|bcache*|cciss*|dasd*|ubd*|ubi*|scm*|pmem*|nbd*|zd*|rbd*|zram*|ublkb*"
+  OPTIONS{} += "watch"
+93 /usr/lib/udev/rules.d/60-block.rules:16 label="" goto="" at=-1
+  ACTION{} == "change"
+  SUBSYSTEM{} == "block"
+  KERNEL{} == "loop*"
+  ENV{DISK_MEDIA_CHANGE} == "1"
+  TEST{} != "loop/backing_file"
+  GROUP{} = "disk"
+  MODE{} = "660"
+94 /usr/lib/udev/rules.d/60-block.rules:21 label="" goto="" at=-1
+  ACTION{} != "remove"
+  SUBSYSTEM{} == "block"
+  KERNEL{} == "dm-*"
+  ENV{ID_BLOCK_SUBSYSTEM} = "dm"
+95 /usr/lib/udev/rules.d/60-block.rules:22 label="" goto="" at=-1
+  ACTION{} != "remove"
+  SUBSYSTEM{} == "block"
+  KERNEL{} == "loop*"
+  ENV{ID_BLOCK_SUBSYSTEM} = "loop"
+96 /usr/lib/udev/rules.d/60-block.rules:23 label="" goto="" at=-1
+  ACTION{} != "remove"
+  SUBSYSTEM{} == "block"
+  KERNEL{} == "md*"
+  ENV{ID_BLOCK_SUBSYSTEM} = "md"
+97 /usr/lib/udev/rules.d/60-block.rules:24 label="" goto="" at=-1
+  ACTION{} != "remove"
+  SUBSYSTEM{} == "block"
+  KERNEL{} == "zram*"
+  ENV{ID_BLOCK_SUBSYSTEM} = "zram"
+98 /usr/lib/udev/rules.d/60-cdrom_id.rules:3 label="" goto="cdrom_end" at=108
+  ACTION{} == "remove"
+  GOTO{} = "cdrom_end"
+99 /usr/lib/udev/rules.d/60-cdrom_id.rules:4 label="" goto="cdrom_end" at=108
+  SUBSYSTEM{} != "block"
+  GOTO{} = "cdrom_end"
+100 /usr/lib/udev/rules.d/60-cdrom_id.rules:5 label="" goto="cdrom_end" at=108
+  KERNEL{} != "sr[0-9]*|vdisk*|xvd*"
+  GOTO{} = "cdrom_end"
+101 /usr/lib/udev/rules.d/60-cdrom_id.rules:6 label="" goto="cdrom_end" at=108
+  ENV{DEVTYPE} != "disk"
+  GOTO{} = "cdrom_end"
+102 /usr/lib/udev/rules.d/60-cdrom_id.rules:9 label="" goto="" at=-1
+  KERNEL{} == "sr[0-9]*"
+  ENV{ID_CDROM} = "1"
+103 /usr/lib/udev/rules.d/60-cdrom_id.rules:13 label="" goto="" at=-1
+  ENV{ID_CDROM} == "1"
+  ENV{SYSTEMD_MOUNT_DEVICE_BOUND} = "1"
+104 /usr/lib/udev/rules.d/60-cdrom_id.rules:16 label="" goto="cdrom_end" at=108
+  ENV{DISK_EJECT_REQUEST} == "?*"
+  RUN{} += "cdrom_id --eject-media $devnode"
+  GOTO{} = "cdrom_end"
+105 /usr/lib/udev/rules.d/60-cdrom_id.rules:20 label="" goto="" at=-1
+  IMPORT{program} = "cdrom_id --lock-media $devnode"
+106 /usr/lib/udev/rules.d/60-cdrom_id.rules:25 label="" goto="" at=-1
+  ENV{DISK_MEDIA_CHANGE} == "?*"
+  ENV{ID_CDROM_MEDIA} != "?*"
+  ENV{SYSTEMD_READY} = "0"
+107 /usr/lib/udev/rules.d/60-cdrom_id.rules:27 label="" goto="" at=-1
+  KERNEL{} == "sr0"
+  SYMLINK{} += "cdrom"
+  OPTIONS{} += "link_priority=-100"
+108 /usr/lib/udev/rules.d/60-cdrom_id.rules:29 label="cdrom_end" goto="" at=-1
+  LABEL{} = "cdrom_end"
+109 /usr/lib/udev/rules.d/60-dmi-id.rules:3 label="" goto="dmi_end" at=122
+  ACTION{} == "remove"
+  GOTO{} = "dmi_end"
+110 /usr/lib/udev/rules.d/60-dmi-id.rules:4 label="" goto="dmi_end" at=122
+  SUBSYSTEM{} != "dmi"
+  GOTO{} = "dmi_end"
+111 /usr/lib/udev/rules.d/60-dmi-id.rules:6 label="" goto="" at=-1
+  ENV{ID_SYS_VENDOR_IS_RUBBISH} != "1"
+  ENV{ID_VENDOR} = "$attr{sys_vendor}"
+112 /usr/lib/udev/rules.d/60-dmi-id.rules:7 label="" goto="" at=-1
+  ENV{ID_SYSFS_ATTRIBUTE_MODEL} == ""
+  ENV{ID_PRODUCT_NAME_IS_RUBBISH} != "1"
+  ENV{ID_MODEL} = "$attr{product_name}"
+113 /usr/lib/udev/rules.d/60-dmi-id.rules:8 label="" goto="" at=-1
+  ENV{ID_SYSFS_ATTRIBUTE_MODEL} == "product_name"
+  ENV{ID_MODEL} = "$attr{product_name}"
+114 /usr/lib/udev/rules.d/60-dmi-id.rules:9 label="" goto="" at=-1
+  ENV{ID_SYSFS_ATTRIBUTE_MODEL} == "product_version"
+  ENV{ID_MODEL} = "$attr{product_version}"
+115 /usr/lib/udev/rules.d/60-dmi-id.rules:11 label="" goto="" at=-1
+  ENV{ID_VENDOR} == ""
+  ENV{ID_VENDOR} = "$attr{board_vendor}"
+116 /usr/lib/udev/rules.d/60-dmi-id.rules:12 label="" goto="" at=-1
+  ENV{ID_MODEL} == ""
+  ENV{ID_MODEL} = "$attr{board_name}"
+117 /usr/lib/udev/rules.d/60-dmi-id.rules:15 label="" goto="" at=-1
+  ENV{ID_PRODUCT_SKU_IS_RUBBISH} != "1"
+  ENV{ID_SKU} = "$attr{product_sku}"
+118 /usr/lib/udev/rules.d/60-dmi-id.rules:18 label="" goto="" at=-1
+  ENV{ID_PRODUCT_VERSION_IS_RUBBISH} != "1"
+  ENV{ID_HARDWARE_VERSION} = "$attr{product_version}"
+119 /usr/lib/udev/rules.d/60-dmi-id.rules:19 label="" goto="" at=-1
+  ENV{ID_HARDWARE_VERSION} == ""
+  ENV{ID_BOARD_VERSION_IS_RUBBISH} != "1"
+  ENV{ID_HARDWARE_VERSION} = "$attr{board_version}"
+120 /usr/lib/udev/rules.d/60-dmi-id.rules:22 label="" goto="" at=-1
+  ENV{MODALIAS} != ""
+  ATTR{chassis_asset_tag} != ""
+  IMPORT{builtin} = "hwdb '$attr{modalias}cat$attr{chassis_asset_tag}:'"
+121 /usr/lib/udev/rules.d/60-dmi-id.rules:23 label="" goto="" at=-1
+  ENV{ID_CHASSIS_ASSET_TAG_IS_RUBBISH} != "1"
+  ENV{ID_CHASSIS_ASSET_TAG} = "$attr{chassis_asset_tag}"
+122 /usr/lib/udev/rules.d/60-dmi-id.rules:25 label="dmi_end" goto="" at=-1
+  LABEL{} = "dmi_end"
+123 /usr/lib/udev/rules.d/60-drm.rules:3 label="" goto="" at=-1
+  ACTION{} != "remove"
+  SUBSYSTEM{} == "drm"
+  SUBSYSTEMS{} == "pci|usb|platform"
+  IMPORT{builtin} = "path_id"
+124 /usr/lib/udev/rules.d/60-drm.rules:6 label="" goto="" at=-1
+  KERNEL{} == "card*"
+  ENV{ID_PATH} == "?*"
+  SYMLINK{} += "dri/by-path/$env{ID_PATH}-card"
+125 /usr/lib/udev/rules.d/60-drm.rules:7 label="" goto="" at=-1
+  KERNEL{} == "card*"
+  ENV{ID_PATH_WITH_USB_REVISION} == "?*"
+  SYMLINK{} += "dri/by-path/$env{ID_PATH_WITH_USB_REVISION}-card"
+126 /usr/lib/udev/rules.d/60-drm.rules:8 label="" goto="" at=-1
+  KERNEL{} == "controlD*"
+  ENV{ID_PATH} == "?*"
+  SYMLINK{} += "dri/by-path/$env{ID_PATH}-control"
+127 /usr/lib/udev/rules.d/60-drm.rules:9 label="" goto="" at=-1
+  KERNEL{} == "controlD*"
+  ENV{ID_PATH_WITH_USB_REVISION} == "?*"
+  SYMLINK{} += "dri/by-path/$env{ID_PATH_WITH_USB_REVISION}-control"
+128 /usr/lib/udev/rules.d/60-drm.rules:10 label="" goto="" at=-1
+  KERNEL{} == "renderD*"
+  ENV{ID_PATH} == "?*"
+  SYMLINK{} += "dri/by-path/$env{ID_PATH}-render"
+129 /usr/lib/udev/rules.d/60-drm.rules:11 label="" goto="" at=-1
+  KERNEL{} == "renderD*"
+  ENV{ID_PATH_WITH_USB_REVISION} == "?*"
+  SYMLINK{} += "dri/by-path/$env{ID_PATH_WITH_USB_REVISION}-render"
+130 /usr/lib/udev/rules.d/60-evdev.rules:3 label="" goto="evdev_end" at=137
+  ACTION{} == "remove"
+  GOTO{} = "evdev_end"
+131 /usr/lib/udev/rules.d/60-evdev.rules:4 label="" goto="evdev_end" at=137
+  KERNEL{} != "event*"
+  GOTO{} = "evdev_end"
+132 /usr/lib/udev/rules.d/60-evdev.rules:9 label="" goto="" at=-1
+  IMPORT{builtin} = "hwdb --subsystem=input --lookup-prefix=evdev:"
+  ENV{.HAVE_HWDB_PROPERTIES} = "1"
+133 /usr/lib/udev/rules.d/60-evdev.rules:13 label="" goto="" at=-1
+  DRIVERS{} == "atkbd"
+  IMPORT{builtin} = "hwdb 'evdev:atkbd:$attr{[dmi/id]modalias}'"
+  ENV{.HAVE_HWDB_PROPERTIES} = "1"
+134 /usr/lib/udev/rules.d/60-evdev.rules:18 label="" goto="" at=-1
+  KERNELS{} == "input*"
+  IMPORT{builtin} = "hwdb 'evdev:name:$attr{name}:$attr{[dmi/id]modalias}'"
+  ENV{.HAVE_HWDB_PROPERTIES} = "1"
+135 /usr/lib/udev/rules.d/60-evdev.rules:23 label="" goto="" at=-1
+  KERNELS{} == "input*"
+  IMPORT{builtin} = "hwdb 'evdev:name:$attr{name}:phys:$attr{phys}:ev:$attr{capabilities/ev}:$attr{[dmi/id]modalias}'"
+  ENV{.HAVE_HWDB_PROPERTIES} = "1"
+136 /usr/lib/udev/rules.d/60-evdev.rules:27 label="" goto="" at=-1
+  ENV{.HAVE_HWDB_PROPERTIES} == "1"
+  IMPORT{builtin} = "keyboard"
+137 /usr/lib/udev/rules.d/60-evdev.rules:30 label="evdev_end" goto="" at=-1
+  LABEL{} = "evdev_end"
+138 /usr/lib/udev/rules.d/60-fido-id.rules:3 label="" goto="fido_id_end" at=143
+  ACTION{} == "remove"
+  GOTO{} = "fido_id_end"
+139 /usr/lib/udev/rules.d/60-fido-id.rules:5 label="" goto="" at=-1
+  SUBSYSTEM{} == "hidraw"
+  IMPORT{program} = "fido_id"
+140 /usr/lib/udev/rules.d/60-fido-id.rules:8 label="" goto="" at=-1
+  ENV{ID_SECURITY_TOKEN} == "1"
+  TAG{} += "security-device"
+141 /usr/lib/udev/rules.d/60-fido-id.rules:10 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ENV{DEVTYPE} == "usb_device"
+  ENV{ID_USB_INTERFACES} == "*:0b????:*"
+  ENV{ID_SMARTCARD_READER} = "1"
+142 /usr/lib/udev/rules.d/60-fido-id.rules:12 label="" goto="" at=-1
+  ENV{ID_SMARTCARD_READER} == "1"
+  TAG{} += "security-device"
+143 /usr/lib/udev/rules.d/60-fido-id.rules:14 label="fido_id_end" goto="" at=-1
+  LABEL{} = "fido_id_end"
+144 /usr/lib/udev/rules.d/60-gpiochip.rules:3 label="" goto="gpiochip_end" at=154
+  ACTION{} == "remove"
+  GOTO{} = "gpiochip_end"
+145 /usr/lib/udev/rules.d/60-gpiochip.rules:4 label="" goto="gpiochip_end" at=154
+  SUBSYSTEM{} != "gpio"
+  GOTO{} = "gpiochip_end"
+146 /usr/lib/udev/rules.d/60-gpiochip.rules:6 label="" goto="gpiochip_end" at=154
+  KERNEL{} != "gpiochip[0-9]*"
+  GOTO{} = "gpiochip_end"
+147 /usr/lib/udev/rules.d/60-gpiochip.rules:8 label="" goto="" at=-1
+  IMPORT{builtin} = "path_id"
+148 /usr/lib/udev/rules.d/60-gpiochip.rules:9 label="" goto="" at=-1
+  ENV{ID_PATH_WITH_USB_REVISION} == "?*"
+  SYMLINK{} += "gpio/by-path/$env{ID_PATH_WITH_USB_REVISION}"
+149 /usr/lib/udev/rules.d/60-gpiochip.rules:11 label="" goto="" at=-1
+  SUBSYSTEMS{} == "usb"
+  IMPORT{builtin} = "usb_id"
+150 /usr/lib/udev/rules.d/60-gpiochip.rules:12 label="" goto="gpiochip_end" at=154
+  ENV{ID_BUS} == ""
+  GOTO{} = "gpiochip_end"
+151 /usr/lib/udev/rules.d/60-gpiochip.rules:13 label="" goto="gpiochip_end" at=154
+  ENV{ID_SERIAL} == ""
+  GOTO{} = "gpiochip_end"
+152 /usr/lib/udev/rules.d/60-gpiochip.rules:14 label="" goto="gpiochip_end" at=154
+  ENV{ID_USB_INTERFACE_NUM} == ""
+  GOTO{} = "gpiochip_end"
+153 /usr/lib/udev/rules.d/60-gpiochip.rules:15 label="" goto="" at=-1
+  SYMLINK{} += "gpio/by-id/$env{ID_BUS}-$env{ID_SERIAL}-if$env{ID_USB_INTERFACE_NUM}"
+154 /usr/lib/udev/rules.d/60-gpiochip.rules:17 label="gpiochip_end" goto="" at=-1
+  LABEL{} = "gpiochip_end"
+155 /usr/lib/udev/rules.d/60-infiniband.rules:3 label="" goto="infiniband_end" at=161
+  ACTION{} == "remove"
+  GOTO{} = "infiniband_end"
+156 /usr/lib/udev/rules.d/60-infiniband.rules:4 label="" goto="infiniband_end" at=161
+  SUBSYSTEM{} != "infiniband_verbs"
+  GOTO{} = "infiniband_end"
+157 /usr/lib/udev/rules.d/60-infiniband.rules:5 label="" goto="infiniband_end" at=161
+  KERNEL{} != "uverbs*"
+  GOTO{} = "infiniband_end"
+158 /usr/lib/udev/rules.d/60-infiniband.rules:7 label="" goto="" at=-1
+  IMPORT{builtin} = "path_id"
+159 /usr/lib/udev/rules.d/60-infiniband.rules:9 label="" goto="" at=-1
+  ENV{ID_PATH} == "?*"
+  SYMLINK{} += "infiniband/by-path/$env{ID_PATH}"
+160 /usr/lib/udev/rules.d/60-infiniband.rules:10 label="" goto="" at=-1
+  ATTR{ibdev} == "?*"
+  SYMLINK{} += "infiniband/by-ibdev/uverbs-$attr{ibdev}"
+161 /usr/lib/udev/rules.d/60-infiniband.rules:12 label="infiniband_end" goto="" at=-1
+  LABEL{} = "infiniband_end"
+162 /usr/lib/udev/rules.d/60-input-id.rules:3 label="" goto="id_input_end" at=168
+  ACTION{} == "remove"
+  GOTO{} = "id_input_end"
+163 /usr/lib/udev/rules.d/60-input-id.rules:5 label="" goto="" at=-1
+  SUBSYSTEM{} == "input"
+  ENV{ID_INPUT} == ""
+  IMPORT{builtin} = "input_id"
+164 /usr/lib/udev/rules.d/60-input-id.rules:6 label="" goto="" at=-1
+  SUBSYSTEM{} == "input"
+  IMPORT{builtin} = "hwdb --subsystem=input --lookup-prefix=id-input:modalias:"
+165 /usr/lib/udev/rules.d/60-input-id.rules:9 label="" goto="id_input_end" at=168
+  KERNELS{} == "input*"
+  ATTRS{id/bustype} == "0003"
+  IMPORT{builtin} = "hwdb 'id-input:usb:v$attr{id/vendor}p$attr{id/product}:name:$attr{name}:'"
+  GOTO{} = "id_input_end"
+166 /usr/lib/udev/rules.d/60-input-id.rules:12 label="" goto="id_input_end" at=168
+  KERNELS{} == "input*"
+  ATTRS{id/bustype} == "0005"
+  IMPORT{builtin} = "hwdb 'id-input:bluetooth:v$attr{id/vendor}p$attr{id/product}:name:$attr{name}:'"
+  GOTO{} = "id_input_end"
+167 /usr/lib/udev/rules.d/60-input-id.rules:15 label="" goto="id_input_end" at=168
+  KERNELS{} == "input*"
+  ATTRS{id/bustype} == "0018"
+  IMPORT{builtin} = "hwdb 'id-input:i2c:v$attr{id/vendor}p$attr{id/product}:name:$attr{name}:'"
+  GOTO{} = "id_input_end"
+168 /usr/lib/udev/rules.d/60-input-id.rules:19 label="id_input_end" goto="" at=-1
+  LABEL{} = "id_input_end"
+169 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:7 label="" goto="libgphoto2_rules_end" at=220
+  ACTION{} != "add|bind"
+  GOTO{} = "libgphoto2_rules_end"
+170 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:8 label="" goto="libgphoto2_usb_end" at=173
+  SUBSYSTEM{} != "usb"
+  GOTO{} = "libgphoto2_usb_end"
+171 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:9 label="" goto="" at=-1
+  ENV{ID_USB_INTERFACES} == ""
+  IMPORT{builtin} = "usb_id"
+172 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:10 label="" goto="libgphoto2_usb_end" at=173
+  ENV{ID_USB_INTERFACES} == "*:060101:*"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "PTP"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+  GOTO{} = "libgphoto2_usb_end"
+173 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:13 label="libgphoto2_usb_end" goto="" at=-1
+  LABEL{} = "libgphoto2_usb_end"
+174 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:15 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "1908"
+  ATTRS{idProduct} == "1315"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+175 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:16 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "1908"
+  ATTRS{idProduct} == "1320"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+176 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:17 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "1908"
+  ATTRS{idProduct} == "0102"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+177 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:18 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "1908"
+  ATTRS{idProduct} == "3335"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+178 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:19 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "04b0"
+  ATTRS{idProduct} == "0116"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+179 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:20 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "04b0"
+  ATTRS{idProduct} == "0108"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+180 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:21 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "04b0"
+  ATTRS{idProduct} == "0110"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+181 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:22 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "04b0"
+  ATTRS{idProduct} == "012c"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+182 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:23 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "04b0"
+  ATTRS{idProduct} == "010e"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+183 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:24 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "04b0"
+  ATTRS{idProduct} == "0104"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+184 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:25 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "04b0"
+  ATTRS{idProduct} == "0401"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+185 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:26 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "07b4"
+  ATTRS{idProduct} == "0105"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+186 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:27 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "07b4"
+  ATTRS{idProduct} == "0105"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+187 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:28 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "07b4"
+  ATTRS{idProduct} == "0105"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+188 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:29 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "07b4"
+  ATTRS{idProduct} == "0109"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+189 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:30 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "07b4"
+  ATTRS{idProduct} == "0105"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+190 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:31 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "07b4"
+  ATTRS{idProduct} == "0105"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+191 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:32 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "07b4"
+  ATTRS{idProduct} == "0105"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+192 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:33 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "07b4"
+  ATTRS{idProduct} == "0105"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+193 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:34 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "07b4"
+  ATTRS{idProduct} == "0105"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+194 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:35 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "07b4"
+  ATTRS{idProduct} == "0109"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+195 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:36 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "07b4"
+  ATTRS{idProduct} == "0109"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+196 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:37 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "07b4"
+  ATTRS{idProduct} == "0109"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+197 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:38 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "07b4"
+  ATTRS{idProduct} == "0109"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+198 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:39 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "25fb"
+  ATTRS{idProduct} == "0130"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+199 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:40 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "25fb"
+  ATTRS{idProduct} == "0178"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+200 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:41 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "0a17"
+  ATTRS{idProduct} == "0070"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+201 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:42 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "0a17"
+  ATTRS{idProduct} == "00a1"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+202 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:43 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "0a17"
+  ATTRS{idProduct} == "006e"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+203 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:44 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "25fb"
+  ATTRS{idProduct} == "0183"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+204 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:45 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "0a17"
+  ATTRS{idProduct} == "0093"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+205 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:46 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "0a17"
+  ATTRS{idProduct} == "0091"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+206 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:47 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "25fb"
+  ATTRS{idProduct} == "0164"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+207 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:48 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "25fb"
+  ATTRS{idProduct} == "0132"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+208 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:49 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "25fb"
+  ATTRS{idProduct} == "017a"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+209 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:50 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "25fb"
+  ATTRS{idProduct} == "0189"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+210 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:51 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "25fb"
+  ATTRS{idProduct} == "0160"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+211 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:52 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "25fb"
+  ATTRS{idProduct} == "0102"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+212 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:53 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "25fb"
+  ATTRS{idProduct} == "0148"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+213 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:54 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "25fb"
+  ATTRS{idProduct} == "014a"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+214 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:55 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "25fb"
+  ATTRS{idProduct} == "017c"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+215 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:56 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "25fb"
+  ATTRS{idProduct} == "017e"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+216 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:57 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "0a17"
+  ATTRS{idProduct} == "0009"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+217 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:58 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "0a17"
+  ATTRS{idProduct} == "0007"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+218 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:59 label="" goto="" at=-1
+  KERNEL{} == "sd[a-z]*"
+  ATTRS{idVendor} == "1403"
+  ATTRS{idProduct} == "0001"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+219 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:60 label="" goto="" at=-1
+  KERNEL{} == "sg[0-9]*"
+  ATTRS{idVendor} == "0168"
+  ATTRS{idProduct} == "3011"
+  ENV{ID_GPHOTO2} = "1"
+  ENV{GPHOTO2_DRIVER} = "proprietary"
+  MODE{} = "0664"
+  GROUP{} = "plugdev"
+220 /usr/lib/udev/rules.d/60-libgphoto2-6t64.rules:62 label="libgphoto2_rules_end" goto="" at=-1
+  LABEL{} = "libgphoto2_rules_end"
+221 /usr/lib/udev/rules.d/60-libopenni2-0.rules:2 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idProduct} == "0200"
+  ATTR{idVendor} == "1d27"
+  MODE{} := "0666"
+  OWNER{} := "root"
+  GROUP{} := "video"
+222 /usr/lib/udev/rules.d/60-libopenni2-0.rules:3 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idProduct} == "0300"
+  ATTR{idVendor} == "1d27"
+  MODE{} := "0666"
+  OWNER{} := "root"
+  GROUP{} := "video"
+223 /usr/lib/udev/rules.d/60-libopenni2-0.rules:4 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idProduct} == "0401"
+  ATTR{idVendor} == "1d27"
+  MODE{} := "0666"
+  OWNER{} := "root"
+  GROUP{} := "video"
+224 /usr/lib/udev/rules.d/60-libopenni2-0.rules:5 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idProduct} == "0500"
+  ATTR{idVendor} == "1d27"
+  MODE{} := "0666"
+  OWNER{} := "root"
+  GROUP{} := "video"
+225 /usr/lib/udev/rules.d/60-libopenni2-0.rules:6 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idProduct} == "0600"
+  ATTR{idVendor} == "1d27"
+  MODE{} := "0666"
+  OWNER{} := "root"
+  GROUP{} := "video"
+226 /usr/lib/udev/rules.d/60-libopenni2-0.rules:7 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idProduct} == "0601"
+  ATTR{idVendor} == "1d27"
+  MODE{} := "0666"
+  OWNER{} := "root"
+  GROUP{} := "video"
+227 /usr/lib/udev/rules.d/60-libopenni2-0.rules:8 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idProduct} == "0609"
+  ATTR{idVendor} == "1d27"
+  MODE{} := "0666"
+  OWNER{} := "root"
+  GROUP{} := "video"
+228 /usr/lib/udev/rules.d/60-libopenni2-0.rules:9 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idProduct} == "1280"
+  ATTR{idVendor} == "1d27"
+  MODE{} := "0666"
+  OWNER{} := "root"
+  GROUP{} := "video"
+229 /usr/lib/udev/rules.d/60-libopenni2-0.rules:10 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idProduct} == "2100"
+  ATTR{idVendor} == "1d27"
+  MODE{} := "0666"
+  OWNER{} := "root"
+  GROUP{} := "video"
+230 /usr/lib/udev/rules.d/60-libopenni2-0.rules:11 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idProduct} == "2200"
+  ATTR{idVendor} == "1d27"
+  MODE{} := "0666"
+  OWNER{} := "root"
+  GROUP{} := "video"
+231 /usr/lib/udev/rules.d/60-libopenni2-0.rules:12 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idProduct} == "f9db"
+  ATTR{idVendor} == "1d27"
+  MODE{} := "0666"
+  OWNER{} := "root"
+  GROUP{} := "video"
+232 /usr/lib/udev/rules.d/60-libopenni2-0.rules:13 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idProduct} == "0400"
+  ATTR{idVendor} == "1d27"
+  MODE{} := "0666"
+  OWNER{} := "root"
+  GROUP{} := "video"
+233 /usr/lib/udev/rules.d/60-libopenni2-0.rules:14 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idProduct} == "02ae"
+  ATTR{idVendor} == "045e"
+  MODE{} := "0666"
+  OWNER{} := "root"
+  GROUP{} := "video"
+234 /usr/lib/udev/rules.d/60-libopenni2-0.rules:15 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idProduct} == "02ad"
+  ATTR{idVendor} == "045e"
+  MODE{} := "0666"
+  OWNER{} := "root"
+  GROUP{} := "video"
+235 /usr/lib/udev/rules.d/60-libopenni2-0.rules:16 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idProduct} == "02b0"
+  ATTR{idVendor} == "045e"
+  MODE{} := "0666"
+  OWNER{} := "root"
+  GROUP{} := "video"
+236 /usr/lib/udev/rules.d/60-libopenni2-0.rules:17 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idProduct} == "02be"
+  ATTR{idVendor} == "045e"
+  MODE{} := "0666"
+  OWNER{} := "root"
+  GROUP{} := "video"
+237 /usr/lib/udev/rules.d/60-libopenni2-0.rules:18 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idProduct} == "02bf"
+  ATTR{idVendor} == "045e"
+  MODE{} := "0666"
+  OWNER{} := "root"
+  GROUP{} := "video"
+238 /usr/lib/udev/rules.d/60-libopenni2-0.rules:19 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idProduct} == "02c2"
+  ATTR{idVendor} == "045e"
+  MODE{} := "0666"
+  OWNER{} := "root"
+  GROUP{} := "video"
+239 /usr/lib/udev/rules.d/60-libsane1.rules:23 label="" goto="libsane_rules_end" at=262
+  ACTION{} == "remove"
+  GOTO{} = "libsane_rules_end"
+240 /usr/lib/udev/rules.d/60-libsane1.rules:26 label="" goto="" at=-1
+  ENV{DEVTYPE} == "usb_device"
+  ENV{libsane_matched} == "yes"
+  TEST{} == "power/control"
+  ATTR{power/control} = "on"
+241 /usr/lib/udev/rules.d/60-libsane1.rules:28 label="" goto="libsane_scsi_rules_begin" at=243
+  SUBSYSTEMS{} == "scsi"
+  GOTO{} = "libsane_scsi_rules_begin"
+242 /usr/lib/udev/rules.d/60-libsane1.rules:29 label="" goto="libsane_rules_end" at=262
+  GOTO{} = "libsane_rules_end"
+243 /usr/lib/udev/rules.d/60-libsane1.rules:31 label="libsane_scsi_rules_begin" goto="" at=-1
+  LABEL{} = "libsane_scsi_rules_begin"
+244 /usr/lib/udev/rules.d/60-libsane1.rules:32 label="" goto="libsane_rules_end" at=262
+  KERNEL{} != "sg[0-9]*"
+  GOTO{} = "libsane_rules_end"
+245 /usr/lib/udev/rules.d/60-libsane1.rules:35 label="" goto="" at=-1
+  ATTRS{type} == "6"
+  ENV{libsane_matched} = "yes"
+246 /usr/lib/udev/rules.d/60-libsane1.rules:40 label="" goto="" at=-1
+  ATTRS{type} == "3"
+  ATTRS{vendor} == "EPSON"
+  ATTRS{model} == "SCANNER*"
+  ENV{libsane_matched} = "yes"
+247 /usr/lib/udev/rules.d/60-libsane1.rules:43 label="" goto="" at=-1
+  ATTRS{type} == "3"
+  ATTRS{vendor} == "EPSON"
+  ATTRS{model} == "Expression800"
+  ENV{libsane_matched} = "yes"
+248 /usr/lib/udev/rules.d/60-libsane1.rules:46 label="" goto="" at=-1
+  ATTRS{type} == "3"
+  ATTRS{vendor} == "EPSON"
+  ATTRS{model} == "GT-9700"
+  ENV{libsane_matched} = "yes"
+249 /usr/lib/udev/rules.d/60-libsane1.rules:49 label="" goto="" at=-1
+  ATTRS{type} == "3"
+  ATTRS{vendor} == "EPSON"
+  ATTRS{model} == "GT-9800"
+  ENV{libsane_matched} = "yes"
+250 /usr/lib/udev/rules.d/60-libsane1.rules:52 label="" goto="" at=-1
+  ATTRS{type} == "3"
+  ATTRS{vendor} == "EPSON"
+  ATTRS{model} == "GT-X900"
+  ENV{libsane_matched} = "yes"
+251 /usr/lib/udev/rules.d/60-libsane1.rules:55 label="" goto="" at=-1
+  ATTRS{type} == "3"
+  ATTRS{vendor} == "EPSON"
+  ATTRS{model} == "Perfection1200"
+  ENV{libsane_matched} = "yes"
+252 /usr/lib/udev/rules.d/60-libsane1.rules:58 label="" goto="" at=-1
+  ATTRS{type} == "3"
+  ATTRS{vendor} == "EPSON"
+  ATTRS{model} == "Perfection1640"
+  ENV{libsane_matched} = "yes"
+253 /usr/lib/udev/rules.d/60-libsane1.rules:61 label="" goto="" at=-1
+  ATTRS{type} == "3"
+  ATTRS{vendor} == "EPSON"
+  ATTRS{model} == "Perfection636"
+  ENV{libsane_matched} = "yes"
+254 /usr/lib/udev/rules.d/60-libsane1.rules:64 label="" goto="" at=-1
+  ATTRS{type} == "3"
+  ATTRS{vendor} == "HP"
+  ATTRS{model} == "C1130A"
+  ENV{libsane_matched} = "yes"
+255 /usr/lib/udev/rules.d/60-libsane1.rules:67 label="" goto="" at=-1
+  ATTRS{type} == "3"
+  ATTRS{vendor} == "HP"
+  ATTRS{model} == "C1750A"
+  ENV{libsane_matched} = "yes"
+256 /usr/lib/udev/rules.d/60-libsane1.rules:70 label="" goto="" at=-1
+  ATTRS{type} == "3"
+  ATTRS{vendor} == "HP"
+  ATTRS{model} == "C1790A"
+  ENV{libsane_matched} = "yes"
+257 /usr/lib/udev/rules.d/60-libsane1.rules:73 label="" goto="" at=-1
+  ATTRS{type} == "3"
+  ATTRS{vendor} == "HP"
+  ATTRS{model} == "C2500A"
+  ENV{libsane_matched} = "yes"
+258 /usr/lib/udev/rules.d/60-libsane1.rules:76 label="" goto="" at=-1
+  ATTRS{type} == "3"
+  ATTRS{vendor} == "HP"
+  ATTRS{model} == "C2520A"
+  ENV{libsane_matched} = "yes"
+259 /usr/lib/udev/rules.d/60-libsane1.rules:79 label="" goto="" at=-1
+  ATTRS{type} == "3"
+  ATTRS{vendor} == "HP"
+  ATTRS{model} == "C5110A"
+  ENV{libsane_matched} = "yes"
+260 /usr/lib/udev/rules.d/60-libsane1.rules:82 label="" goto="" at=-1
+  ATTRS{type} == "3"
+  ATTRS{vendor} == "HP"
+  ATTRS{model} == "C6270A"
+  ENV{libsane_matched} = "yes"
+261 /usr/lib/udev/rules.d/60-libsane1.rules:85 label="" goto="" at=-1
+  ATTRS{type} == "3"
+  ATTRS{vendor} == "HP"
+  ATTRS{model} == "C7670A"
+  ENV{libsane_matched} = "yes"
+262 /usr/lib/udev/rules.d/60-libsane1.rules:88 label="libsane_rules_end" goto="" at=-1
+  LABEL{} = "libsane_rules_end"
+263 /usr/lib/udev/rules.d/60-persistent-alsa.rules:3 label="" goto="persistent_alsa_end" at=272
+  ACTION{} == "remove"
+  GOTO{} = "persistent_alsa_end"
+264 /usr/lib/udev/rules.d/60-persistent-alsa.rules:4 label="" goto="persistent_alsa_end" at=272
+  SUBSYSTEM{} != "sound"
+  GOTO{} = "persistent_alsa_end"
+265 /usr/lib/udev/rules.d/60-persistent-alsa.rules:5 label="" goto="persistent_alsa_end" at=272
+  KERNEL{} != "controlC[0-9]*"
+  GOTO{} = "persistent_alsa_end"
+266 /usr/lib/udev/rules.d/60-persistent-alsa.rules:7 label="" goto="" at=-1
+  SUBSYSTEMS{} == "usb"
+  ENV{ID_MODEL} == ""
+  IMPORT{builtin} = "usb_id"
+267 /usr/lib/udev/rules.d/60-persistent-alsa.rules:8 label="" goto="" at=-1
+  ENV{ID_SERIAL} == "?*"
+  ENV{ID_USB_INTERFACE_NUM} == "?*"
+  SYMLINK{} += "snd/by-id/$env{ID_BUS}-$env{ID_SERIAL}-$env{ID_USB_INTERFACE_NUM}"
+268 /usr/lib/udev/rules.d/60-persistent-alsa.rules:9 label="" goto="" at=-1
+  ENV{ID_SERIAL} == "?*"
+  ENV{ID_USB_INTERFACE_NUM} == ""
+  SYMLINK{} += "snd/by-id/$env{ID_BUS}-$env{ID_SERIAL}"
+269 /usr/lib/udev/rules.d/60-persistent-alsa.rules:11 label="" goto="" at=-1
+  IMPORT{builtin} = "path_id"
+270 /usr/lib/udev/rules.d/60-persistent-alsa.rules:12 label="" goto="" at=-1
+  ENV{ID_PATH} == "?*"
+  SYMLINK{} += "snd/by-path/$env{ID_PATH}"
+271 /usr/lib/udev/rules.d/60-persistent-alsa.rules:13 label="" goto="" at=-1
+  ENV{ID_PATH_WITH_USB_REVISION} == "?*"
+  SYMLINK{} += "snd/by-path/$env{ID_PATH_WITH_USB_REVISION}"
+272 /usr/lib/udev/rules.d/60-persistent-alsa.rules:15 label="persistent_alsa_end" goto="" at=-1
+  LABEL{} = "persistent_alsa_end"
+273 /usr/lib/udev/rules.d/60-persistent-hidraw.rules:3 label="" goto="persistent_hidraw_end" at=286
+  ACTION{} == "remove"
+  GOTO{} = "persistent_hidraw_end"
+274 /usr/lib/udev/rules.d/60-persistent-hidraw.rules:4 label="" goto="persistent_hidraw_end" at=286
+  SUBSYSTEM{} != "hidraw"
+  GOTO{} = "persistent_hidraw_end"
+275 /usr/lib/udev/rules.d/60-persistent-hidraw.rules:5 label="" goto="persistent_hidraw_end" at=286
+  KERNEL{} != "hidraw*"
+  GOTO{} = "persistent_hidraw_end"
+276 /usr/lib/udev/rules.d/60-persistent-hidraw.rules:7 label="" goto="" at=-1
+  SUBSYSTEMS{} == "usb"
+  ENV{ID_BUS} == ""
+  IMPORT{builtin} = "usb_id"
+277 /usr/lib/udev/rules.d/60-persistent-hidraw.rules:8 label="" goto="" at=-1
+  SUBSYSTEMS{} == "usb"
+  IMPORT{builtin} = "path_id"
+278 /usr/lib/udev/rules.d/60-persistent-hidraw.rules:10 label="" goto="persistent_hidraw_bus_end" at=283
+  ENV{ID_BUS} == ""
+  GOTO{} = "persistent_hidraw_bus_end"
+279 /usr/lib/udev/rules.d/60-persistent-hidraw.rules:13 label="" goto="" at=-1
+  ATTRS{bInterfaceNumber} == "|00"
+  SYMLINK{} += "input/by-id/$env{ID_BUS}-$env{ID_SERIAL}-hidraw"
+280 /usr/lib/udev/rules.d/60-persistent-hidraw.rules:14 label="" goto="" at=-1
+  ATTRS{bInterfaceNumber} == "?*"
+  ATTRS{bInterfaceNumber} != "00"
+  SYMLINK{} += "input/by-id/$env{ID_BUS}-$env{ID_SERIAL}-if$attr{bInterfaceNumber}-hidraw"
+281 /usr/lib/udev/rules.d/60-persistent-hidraw.rules:17 label="" goto="" at=-1
+  ENV{ID_FIDO_TOKEN} == "?*"
+  ATTRS{bInterfaceNumber} == "|00"
+  SYMLINK{} += "input/by-id/$env{ID_BUS}-$env{ID_SERIAL}-fido"
+282 /usr/lib/udev/rules.d/60-persistent-hidraw.rules:18 label="" goto="" at=-1
+  ENV{ID_FIDO_TOKEN} == "?*"
+  ATTRS{bInterfaceNumber} == "?*"
+  ATTRS{bInterfaceNumber} != "00"
+  SYMLINK{} += "input/by-id/$env{ID_BUS}-$env{ID_SERIAL}-if$attr{bInterfaceNumber}-fido"
+283 /usr/lib/udev/rules.d/60-persistent-hidraw.rules:20 label="persistent_hidraw_bus_end" goto="" at=-1
+  LABEL{} = "persistent_hidraw_bus_end"
+284 /usr/lib/udev/rules.d/60-persistent-hidraw.rules:23 label="" goto="" at=-1
+  ENV{ID_PATH} == "?*"
+  SYMLINK{} += "input/by-path/$env{ID_PATH}-hidraw"
+285 /usr/lib/udev/rules.d/60-persistent-hidraw.rules:24 label="" goto="" at=-1
+  ENV{ID_PATH_WITH_USB_REVISION} == "?*"
+  SYMLINK{} += "input/by-path/$env{ID_PATH_WITH_USB_REVISION}-hidraw"
+286 /usr/lib/udev/rules.d/60-persistent-hidraw.rules:26 label="persistent_hidraw_end" goto="" at=-1
+  LABEL{} = "persistent_hidraw_end"
+287 /usr/lib/udev/rules.d/60-persistent-input.rules:3 label="" goto="persistent_input_end" at=314
+  ACTION{} == "remove"
+  GOTO{} = "persistent_input_end"
+288 /usr/lib/udev/rules.d/60-persistent-input.rules:4 label="" goto="persistent_input_end" at=314
+  SUBSYSTEM{} != "input"
+  GOTO{} = "persistent_input_end"
+289 /usr/lib/udev/rules.d/60-persistent-input.rules:5 label="" goto="persistent_input_end" at=314
+  SUBSYSTEMS{} == "bluetooth"
+  ENV{ID_BUS} = "bluetooth"
+  GOTO{} = "persistent_input_end"
+290 /usr/lib/udev/rules.d/60-persistent-input.rules:7 label="" goto="persistent_input_end" at=314
+  ATTRS{id/bustype} == "0005"
+  ENV{ID_BUS} = "bluetooth"
+  GOTO{} = "persistent_input_end"
+291 /usr/lib/udev/rules.d/60-persistent-input.rules:8 label="" goto="" at=-1
+  SUBSYSTEMS{} == "rmi4"
+  ENV{ID_BUS} = "rmi"
+292 /usr/lib/udev/rules.d/60-persistent-input.rules:9 label="" goto="" at=-1
+  SUBSYSTEMS{} == "serio"
+  ENV{ID_BUS} = "i8042"
+293 /usr/lib/udev/rules.d/60-persistent-input.rules:11 label="" goto="" at=-1
+  SUBSYSTEMS{} == "usb"
+  ENV{ID_BUS} == ""
+  IMPORT{builtin} = "usb_id"
+294 /usr/lib/udev/rules.d/60-persistent-input.rules:14 label="" goto="" at=-1
+  ENV{ID_INPUT_KEYBOARD} == "?*"
+  ENV{.INPUT_CLASS} = "kbd"
+295 /usr/lib/udev/rules.d/60-persistent-input.rules:15 label="" goto="" at=-1
+  ENV{ID_INPUT_MOUSE} == "?*"
+  ENV{.INPUT_CLASS} = "mouse"
+296 /usr/lib/udev/rules.d/60-persistent-input.rules:16 label="" goto="" at=-1
+  ENV{ID_INPUT_TOUCHPAD} == "?*"
+  ENV{.INPUT_CLASS} = "mouse"
+297 /usr/lib/udev/rules.d/60-persistent-input.rules:17 label="" goto="" at=-1
+  ENV{ID_INPUT_TABLET} == "?*"
+  ENV{.INPUT_CLASS} = "mouse"
+298 /usr/lib/udev/rules.d/60-persistent-input.rules:18 label="" goto="" at=-1
+  ENV{ID_INPUT_JOYSTICK} == "?*"
+  ENV{.INPUT_CLASS} = "joystick"
+299 /usr/lib/udev/rules.d/60-persistent-input.rules:19 label="" goto="" at=-1
+  DRIVERS{} == "pcspkr"
+  ENV{.INPUT_CLASS} = "spkr"
+300 /usr/lib/udev/rules.d/60-persistent-input.rules:20 label="" goto="" at=-1
+  ATTRS{name} == "*dvb*|*DVB*|* IR *"
+  ENV{.INPUT_CLASS} = "ir"
+301 /usr/lib/udev/rules.d/60-persistent-input.rules:23 label="" goto="" at=-1
+  ENV{.INPUT_CLASS} == "?*"
+  ENV{ID_SERIAL} == ""
+  ENV{ID_SERIAL} = "noserial"
+302 /usr/lib/udev/rules.d/60-persistent-input.rules:26 label="" goto="" at=-1
+  KERNEL{} == "mouse*|js*"
+  ENV{ID_BUS} == "?*"
+  ENV{.INPUT_CLASS} == "?*"
+  ATTRS{bInterfaceNumber} == "|00"
+  SYMLINK{} += "input/by-id/$env{ID_BUS}-$env{ID_SERIAL}-$env{.INPUT_CLASS}"
+303 /usr/lib/udev/rules.d/60-persistent-input.rules:27 label="" goto="" at=-1
+  KERNEL{} == "mouse*|js*"
+  ENV{ID_BUS} == "?*"
+  ENV{.INPUT_CLASS} == "?*"
+  ATTRS{bInterfaceNumber} == "?*"
+  ATTRS{bInterfaceNumber} != "00"
+  SYMLINK{} += "input/by-id/$env{ID_BUS}-$env{ID_SERIAL}-if$attr{bInterfaceNumber}-$env{.INPUT_CLASS}"
+304 /usr/lib/udev/rules.d/60-persistent-input.rules:28 label="" goto="" at=-1
+  KERNEL{} == "event*"
+  ENV{ID_BUS} == "?*"
+  ENV{.INPUT_CLASS} == "?*"
+  ATTRS{bInterfaceNumber} == "|00"
+  SYMLINK{} += "input/by-id/$env{ID_BUS}-$env{ID_SERIAL}-event-$env{.INPUT_CLASS}"
+305 /usr/lib/udev/rules.d/60-persistent-input.rules:29 label="" goto="" at=-1
+  KERNEL{} == "event*"
+  ENV{ID_BUS} == "?*"
+  ENV{.INPUT_CLASS} == "?*"
+  ATTRS{bInterfaceNumber} == "?*"
+  ATTRS{bInterfaceNumber} != "00"
+  SYMLINK{} += "input/by-id/$env{ID_BUS}-$env{ID_SERIAL}-if$attr{bInterfaceNumber}-event-$env{.INPUT_CLASS}"
+306 /usr/lib/udev/rules.d/60-persistent-input.rules:31 label="" goto="" at=-1
+  SUBSYSTEMS{} == "usb"
+  ENV{ID_BUS} == "?*"
+  KERNEL{} == "event*"
+  ENV{.INPUT_CLASS} == ""
+  ATTRS{bInterfaceNumber} == "?*"
+  SYMLINK{} += "input/by-id/$env{ID_BUS}-$env{ID_SERIAL}-event-if$attr{bInterfaceNumber}"
+307 /usr/lib/udev/rules.d/60-persistent-input.rules:35 label="" goto="" at=-1
+  SUBSYSTEMS{} == "pci|usb|platform|acpi"
+  IMPORT{builtin} = "path_id"
+308 /usr/lib/udev/rules.d/60-persistent-input.rules:36 label="" goto="" at=-1
+  ENV{.INPUT_CLASS} == "?*"
+  KERNEL{} == "mouse*|js*"
+  ENV{ID_PATH} == "?*"
+  SYMLINK{} += "input/by-path/$env{ID_PATH}-$env{.INPUT_CLASS}"
+309 /usr/lib/udev/rules.d/60-persistent-input.rules:37 label="" goto="" at=-1
+  ENV{.INPUT_CLASS} == "?*"
+  KERNEL{} == "mouse*|js*"
+  ENV{ID_PATH_WITH_USB_REVISION} == "?*"
+  SYMLINK{} += "input/by-path/$env{ID_PATH_WITH_USB_REVISION}-$env{.INPUT_CLASS}"
+310 /usr/lib/udev/rules.d/60-persistent-input.rules:38 label="" goto="" at=-1
+  ENV{.INPUT_CLASS} == "?*"
+  KERNEL{} == "event*"
+  ENV{ID_PATH} == "?*"
+  SYMLINK{} += "input/by-path/$env{ID_PATH}-event-$env{.INPUT_CLASS}"
+311 /usr/lib/udev/rules.d/60-persistent-input.rules:39 label="" goto="" at=-1
+  ENV{.INPUT_CLASS} == "?*"
+  KERNEL{} == "event*"
+  ENV{ID_PATH_WITH_USB_REVISION} == "?*"
+  SYMLINK{} += "input/by-path/$env{ID_PATH_WITH_USB_REVISION}-event-$env{.INPUT_CLASS}"
+312 /usr/lib/udev/rules.d/60-persistent-input.rules:41 label="" goto="" at=-1
+  SUBSYSTEMS{} == "usb|platform|i2c"
+  KERNEL{} == "event*"
+  ENV{.INPUT_CLASS} == ""
+  ENV{ID_PATH} == "?*"
+  SYMLINK{} += "input/by-path/$env{ID_PATH}-event"
+313 /usr/lib/udev/rules.d/60-persistent-input.rules:43 label="" goto="" at=-1
+  SUBSYSTEMS{} == "usb|platform|i2c"
+  KERNEL{} == "event*"
+  ENV{.INPUT_CLASS} == ""
+  ENV{ID_PATH_WITH_USB_REVISION} == "?*"
+  SYMLINK{} += "input/by-path/$env{ID_PATH_WITH_USB_REVISION}-event"
+314 /usr/lib/udev/rules.d/60-persistent-input.rules:46 label="persistent_input_end" goto="" at=-1
+  LABEL{} = "persistent_input_end"
+315 /usr/lib/udev/rules.d/60-persistent-storage-mtd.rules:5 label="" goto="persistent_storage_mtd_end" at=320
+  ACTION{} == "remove"
+  GOTO{} = "persistent_storage_mtd_end"
+316 /usr/lib/udev/rules.d/60-persistent-storage-mtd.rules:6 label="" goto="persistent_storage_mtd_end" at=320
+  SUBSYSTEM{} != "mtd"
+  GOTO{} = "persistent_storage_mtd_end"
+317 /usr/lib/udev/rules.d/60-persistent-storage-mtd.rules:7 label="" goto="persistent_storage_mtd_end" at=320
+  KERNEL{} != "mtd[0-9]*"
+  GOTO{} = "persistent_storage_mtd_end"
+318 /usr/lib/udev/rules.d/60-persistent-storage-mtd.rules:8 label="" goto="persistent_storage_mtd_end" at=320
+  KERNEL{} == "mtd[0-9]*ro"
+  GOTO{} = "persistent_storage_mtd_end"
+319 /usr/lib/udev/rules.d/60-persistent-storage-mtd.rules:10 label="" goto="" at=-1
+  ATTR{name} == "?*"
+  SYMLINK{} += "mtd/by-name/$attr{name}"
+320 /usr/lib/udev/rules.d/60-persistent-storage-mtd.rules:12 label="persistent_storage_mtd_end" goto="" at=-1
+  LABEL{} = "persistent_storage_mtd_end"
+321 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:5 label="" goto="persistent_storage_tape_end" at=347
+  ACTION{} == "remove"
+  GOTO{} = "persistent_storage_tape_end"
+322 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:6 label="" goto="persistent_storage_tape_end" at=347
+  ENV{UDEV_DISABLE_PERSISTENT_STORAGE_RULES_FLAG} == "1"
+  GOTO{} = "persistent_storage_tape_end"
+323 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:9 label="" goto="medium_changer_begin" at=325
+  SUBSYSTEM{} == "scsi_generic"
+  SUBSYSTEMS{} == "scsi"
+  ATTRS{type} == "8"
+  GOTO{} = "medium_changer_begin"
+324 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:10 label="" goto="medium_changer_end" at=332
+  GOTO{} = "medium_changer_end"
+325 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:12 label="medium_changer_begin" goto="" at=-1
+  LABEL{} = "medium_changer_begin"
+326 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:14 label="" goto="" at=-1
+  IMPORT{program} = "scsi_id --sg-version=3 --export --allowlisted -d $devnode"
+327 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:15 label="" goto="" at=-1
+  ENV{ID_SERIAL} == "?*"
+  SYMLINK{} += "tape/by-id/scsi-$env{ID_SERIAL} tape/by-id/scsi-$env{ID_SERIAL}-changer"
+328 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:19 label="" goto="" at=-1
+  ENV{ID_SCSI_SERIAL} == "?*"
+  SYMLINK{} += "tape/by-id/scsi-$env{ID_SCSI_SERIAL}"
+329 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:21 label="" goto="" at=-1
+  IMPORT{builtin} = "path_id"
+330 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:22 label="" goto="" at=-1
+  ENV{ID_PATH} == "?*"
+  SYMLINK{} += "tape/by-path/$env{ID_PATH}-changer"
+331 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:23 label="" goto="" at=-1
+  ENV{ID_PATH_WITH_USB_REVISION} == "?*"
+  SYMLINK{} += "tape/by-path/$env{ID_PATH_WITH_USB_REVISION}-changer"
+332 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:25 label="medium_changer_end" goto="" at=-1
+  LABEL{} = "medium_changer_end"
+333 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:27 label="" goto="persistent_storage_tape_end" at=347
+  SUBSYSTEM{} != "scsi_tape"
+  GOTO{} = "persistent_storage_tape_end"
+334 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:29 label="" goto="" at=-1
+  KERNEL{} == "st*[0-9]|nst*[0-9]"
+  ATTRS{ieee1394_id} == "?*"
+  ENV{ID_SERIAL} = "$attr{ieee1394_id}"
+  ENV{ID_BUS} = "ieee1394"
+335 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:30 label="" goto="" at=-1
+  KERNEL{} == "st*[0-9]|nst*[0-9]"
+  ENV{ID_SERIAL} != "?*"
+  SUBSYSTEMS{} == "usb"
+  IMPORT{builtin} = "usb_id"
+336 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:31 label="" goto="" at=-1
+  KERNEL{} == "st*[0-9]|nst*[0-9]"
+  ENV{ID_SERIAL} != "?*"
+  SUBSYSTEMS{} == "scsi"
+  KERNELS{} == "[0-9]*:*[0-9]"
+  ENV{.BSG_DEV} = "$root/bsg/$id"
+337 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:32 label="" goto="" at=-1
+  KERNEL{} == "st*[0-9]|nst*[0-9]"
+  ENV{ID_SERIAL} != "?*"
+  IMPORT{program} = "scsi_id --allowlisted --export --device=$env{.BSG_DEV}"
+  ENV{ID_BUS} = "scsi"
+338 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:33 label="" goto="" at=-1
+  KERNEL{} == "st*[0-9]"
+  ENV{ID_SERIAL} == "?*"
+  SYMLINK{} += "tape/by-id/$env{ID_BUS}-$env{ID_SERIAL}"
+  OPTIONS{} += "link_priority=10"
+339 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:34 label="" goto="" at=-1
+  KERNEL{} == "st*[0-9]"
+  ENV{ID_SCSI_SERIAL} == "?*"
+  SYMLINK{} += "tape/by-id/$env{ID_BUS}-$env{ID_SCSI_SERIAL}"
+340 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:35 label="" goto="" at=-1
+  KERNEL{} == "nst*[0-9]"
+  ENV{ID_SERIAL} == "?*"
+  SYMLINK{} += "tape/by-id/$env{ID_BUS}-$env{ID_SERIAL}-nst"
+341 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:36 label="" goto="" at=-1
+  KERNEL{} == "nst*[0-9]"
+  ENV{ID_SCSI_SERIAL} == "?*"
+  SYMLINK{} += "tape/by-id/$env{ID_BUS}-$env{ID_SCSI_SERIAL}-nst"
+342 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:39 label="" goto="" at=-1
+  KERNEL{} == "st*[0-9]|nst*[0-9]"
+  IMPORT{builtin} = "path_id"
+343 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:40 label="" goto="" at=-1
+  KERNEL{} == "st*[0-9]"
+  ENV{ID_PATH} == "?*"
+  SYMLINK{} += "tape/by-path/$env{ID_PATH}"
+344 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:41 label="" goto="" at=-1
+  KERNEL{} == "st*[0-9]"
+  ENV{ID_PATH_WITH_USB_REVISION} == "?*"
+  SYMLINK{} += "tape/by-path/$env{ID_PATH_WITH_USB_REVISION}"
+345 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:42 label="" goto="" at=-1
+  KERNEL{} == "nst*[0-9]"
+  ENV{ID_PATH} == "?*"
+  SYMLINK{} += "tape/by-path/$env{ID_PATH}-nst"
+346 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:43 label="" goto="" at=-1
+  KERNEL{} == "nst*[0-9]"
+  ENV{ID_PATH_WITH_USB_REVISION} == "?*"
+  SYMLINK{} += "tape/by-path/$env{ID_PATH_WITH_USB_REVISION}-nst"
+347 /usr/lib/udev/rules.d/60-persistent-storage-tape.rules:45 label="persistent_storage_tape_end" goto="" at=-1
+  LABEL{} = "persistent_storage_tape_end"
+348 /usr/lib/udev/rules.d/60-persistent-storage.rules:6 label="" goto="persistent_storage_end" at=423
+  ACTION{} == "remove"
+  GOTO{} = "persistent_storage_end"
+349 /usr/lib/udev/rules.d/60-persistent-storage.rules:7 label="" goto="persistent_storage_end" at=423
+  ENV{UDEV_DISABLE_PERSISTENT_STORAGE_RULES_FLAG} == "1"
+  GOTO{} = "persistent_storage_end"
+350 /usr/lib/udev/rules.d/60-persistent-storage.rules:9 label="" goto="persistent_storage_end" at=423
+  SUBSYSTEM{} != "block|ubi"
+  GOTO{} = "persistent_storage_end"
+351 /usr/lib/udev/rules.d/60-persistent-storage.rules:10 label="" goto="persistent_storage_end" at=423
+  KERNEL{} != "loop*|mmcblk*[0-9]|msblk*[0-9]|mspblk*[0-9]|nvme*|sd*|sr*|vd*|xvd*|bcache*|cciss*|dasd*|ubd*|ubi*|scm*|pmem*|nbd*|zd*|rbd*|zram*|ublkb*"
+  GOTO{} = "persistent_storage_end"
+352 /usr/lib/udev/rules.d/60-persistent-storage.rules:13 label="" goto="persistent_storage_end" at=423
+  TEST{} == "whole_disk"
+  GOTO{} = "persistent_storage_end"
+353 /usr/lib/udev/rules.d/60-persistent-storage.rules:27 label="" goto="" at=-1
+  ENV{DEVTYPE} == "partition"
+  IMPORT{parent} = "ID_[!F]*"
+  IMPORT{parent} = "ID_"
+  IMPORT{parent} = "ID_F[!S]*"
+  IMPORT{parent} = "ID_F"
+  IMPORT{parent} = "ID_FS[!_]*"
+  IMPORT{parent} = "ID_FS"
+354 /usr/lib/udev/rules.d/60-persistent-storage.rules:32 label="" goto="" at=-1
+  ENV{DEVTYPE} == "partition"
+  ENV{.PART_SUFFIX} = "-part%n"
+355 /usr/lib/udev/rules.d/60-persistent-storage.rules:33 label="" goto="" at=-1
+  ENV{DEVTYPE} != "partition"
+  ENV{.PART_SUFFIX} = ""
+356 /usr/lib/udev/rules.d/60-persistent-storage.rules:36 label="" goto="nvme_end" at=366
+  KERNEL{} != "nvme*[0-9]n*[0-9]|nvme*[0-9]n*[0-9]p*[0-9]"
+  GOTO{} = "nvme_end"
+357 /usr/lib/udev/rules.d/60-persistent-storage.rules:38 label="" goto="" at=-1
+  ATTRS{serial} == "?*"
+  ENV{ID_SERIAL_SHORT} = "$attr{serial}"
+358 /usr/lib/udev/rules.d/60-persistent-storage.rules:39 label="" goto="" at=-1
+  ATTRS{wwid} == "?*"
+  ENV{ID_WWN} = "$attr{wwid}"
+359 /usr/lib/udev/rules.d/60-persistent-storage.rules:40 label="" goto="" at=-1
+  ATTRS{model} == "?*"
+  ENV{ID_MODEL} = "$attr{model}"
+360 /usr/lib/udev/rules.d/60-persistent-storage.rules:41 label="" goto="" at=-1
+  ATTRS{firmware_rev} == "?*"
+  ENV{ID_REVISION} = "$attr{firmware_rev}"
+361 /usr/lib/udev/rules.d/60-persistent-storage.rules:42 label="" goto="" at=-1
+  ATTRS{nsid} == "?*"
+  ENV{ID_NSID} = "$attr{nsid}"
+362 /usr/lib/udev/rules.d/60-persistent-storage.rules:44 label="" goto="" at=-1
+  ENV{ID_WWN} == "?*"
+  SYMLINK{} += "disk/by-id/nvme-$env{ID_WWN}$env{.PART_SUFFIX}"
+363 /usr/lib/udev/rules.d/60-persistent-storage.rules:47 label="" goto="" at=-1
+  ENV{ID_MODEL} == "?*"
+  ENV{ID_SERIAL_SHORT} == "?*"
+  ENV{ID_MODEL} != "*/*"
+  ENV{ID_SERIAL_SHORT} != "*/*"
+  ENV{ID_SERIAL} = "$env{ID_MODEL}_$env{ID_SERIAL_SHORT}"
+  ENV{ID_NSID} == "1"
+  SYMLINK{} += "disk/by-id/nvme-$env{ID_SERIAL}$env{.PART_SUFFIX}"
+364 /usr/lib/udev/rules.d/60-persistent-storage.rules:50 label="" goto="" at=-1
+  ENV{ID_MODEL} == "?*"
+  ENV{ID_SERIAL_SHORT} == "?*"
+  ENV{ID_NSID} == "1"
+  OPTIONS{} = "string_escape=replace"
+  ENV{ID_SERIAL} = "$env{ID_MODEL}_$env{ID_SERIAL_SHORT}"
+  SYMLINK{} += "disk/by-id/nvme-$env{ID_SERIAL}$env{.PART_SUFFIX}"
+365 /usr/lib/udev/rules.d/60-persistent-storage.rules:52 label="" goto="" at=-1
+  ENV{ID_MODEL} == "?*"
+  ENV{ID_SERIAL_SHORT} == "?*"
+  ENV{ID_NSID} == "?*"
+  OPTIONS{} = "string_escape=replace"
+  ENV{ID_SERIAL} = "$env{ID_MODEL}_$env{ID_SERIAL_SHORT}_$env{ID_NSID}"
+  SYMLINK{} += "disk/by-id/nvme-$env{ID_SERIAL}$env{.PART_SUFFIX}"
+366 /usr/lib/udev/rules.d/60-persistent-storage.rules:55 label="nvme_end" goto="" at=-1
+  LABEL{} = "nvme_end"
+367 /usr/lib/udev/rules.d/60-persistent-storage.rules:58 label="" goto="" at=-1
+  KERNEL{} == "vd*"
+  ATTRS{serial} == "?*"
+  ENV{ID_SERIAL} = "$attr{serial}"
+  SYMLINK{} += "disk/by-id/virtio-$env{ID_SERIAL}$env{.PART_SUFFIX}"
+368 /usr/lib/udev/rules.d/60-persistent-storage.rules:61 label="" goto="" at=-1
+  KERNEL{} == "sd*[!0-9]|sr*"
+  ENV{ID_SERIAL} != "?*"
+  SUBSYSTEMS{} == "scsi"
+  ATTRS{vendor} == "ATA"
+  IMPORT{program} = "ata_id --export $devnode"
+369 /usr/lib/udev/rules.d/60-persistent-storage.rules:62 label="" goto="" at=-1
+  KERNEL{} == "sd*[!0-9]|sr*"
+  ENV{ID_BUS} == "ata"
+  ENV{ID_ATA_PERIPHERAL_DEVICE_TYPE} == "20"
+  PROGRAM{} = "scsi_id -u -g $devnode"
+  SYMLINK{} += "disk/by-id/scsi-$result$env{.PART_SUFFIX}"
+370 /usr/lib/udev/rules.d/60-persistent-storage.rules:66 label="" goto="" at=-1
+  KERNEL{} == "sd*[!0-9]|sr*"
+  ENV{ID_SERIAL} != "?*"
+  SUBSYSTEMS{} == "scsi"
+  ATTRS{type} == "5"
+  ATTRS{scsi_level} == "[6-9]*"
+  IMPORT{program} = "ata_id --export $devnode"
+371 /usr/lib/udev/rules.d/60-persistent-storage.rules:69 label="" goto="" at=-1
+  KERNEL{} == "sd*[!0-9]|sr*"
+  ENV{ID_SERIAL} != "?*"
+  ATTR{removable} == "0"
+  SUBSYSTEMS{} == "usb"
+  IMPORT{program} = "ata_id --export $devnode"
+372 /usr/lib/udev/rules.d/60-persistent-storage.rules:72 label="" goto="" at=-1
+  KERNEL{} == "sd*[!0-9]|sr*"
+  SUBSYSTEMS{} == "usb"
+  IMPORT{builtin} = "usb_id"
+373 /usr/lib/udev/rules.d/60-persistent-storage.rules:75 label="" goto="" at=-1
+  KERNEL{} == "sd*[!0-9]|sr*"
+  ENV{ID_SERIAL} != "?*"
+  IMPORT{program} = "scsi_id --export --allowlisted -d $devnode"
+  ENV{ID_BUS} = "scsi"
+374 /usr/lib/udev/rules.d/60-persistent-storage.rules:76 label="" goto="" at=-1
+  KERNEL{} == "cciss*"
+  ENV{DEVTYPE} == "disk"
+  ENV{ID_SERIAL} != "?*"
+  IMPORT{program} = "scsi_id --export --allowlisted -d $devnode"
+  ENV{ID_BUS} = "cciss"
+375 /usr/lib/udev/rules.d/60-persistent-storage.rules:78 label="" goto="" at=-1
+  KERNEL{} == "sd*|sr*|cciss*"
+  ENV{ID_SERIAL} == "?*"
+  SYMLINK{} += "disk/by-id/$env{ID_BUS}-$env{ID_SERIAL}$env{.PART_SUFFIX}"
+376 /usr/lib/udev/rules.d/60-persistent-storage.rules:83 label="" goto="" at=-1
+  KERNEL{} == "sd*|sr*|cciss*"
+  ENV{ID_USB_SERIAL} == "?*"
+  SYMLINK{} += "disk/by-id/usb-$env{ID_USB_SERIAL}$env{.PART_SUFFIX}"
+377 /usr/lib/udev/rules.d/60-persistent-storage.rules:86 label="" goto="" at=-1
+  KERNEL{} == "pmem*"
+  ATTRS{uuid} == "?*"
+  SYMLINK{} += "disk/by-id/pmem-$attr{uuid}$env{.PART_SUFFIX}"
+378 /usr/lib/udev/rules.d/60-persistent-storage.rules:89 label="" goto="" at=-1
+  KERNEL{} == "sd*|sr*"
+  ATTRS{ieee1394_id} == "?*"
+  SYMLINK{} += "disk/by-id/ieee1394-$attr{ieee1394_id}$env{.PART_SUFFIX}"
+379 /usr/lib/udev/rules.d/60-persistent-storage.rules:92 label="" goto="mmc_start" at=381
+  KERNEL{} == "mmcblk[0-9]|mmcblk[0-9]p[0-9]*"
+  SUBSYSTEMS{} == "mmc"
+  GOTO{} = "mmc_start"
+380 /usr/lib/udev/rules.d/60-persistent-storage.rules:93 label="" goto="mmc_end" at=385
+  GOTO{} = "mmc_end"
+381 /usr/lib/udev/rules.d/60-persistent-storage.rules:94 label="mmc_start" goto="" at=-1
+  LABEL{} = "mmc_start"
+382 /usr/lib/udev/rules.d/60-persistent-storage.rules:95 label="" goto="" at=-1
+  ATTRS{name} == "?*"
+  ENV{ID_NAME} = "$attr{name}"
+383 /usr/lib/udev/rules.d/60-persistent-storage.rules:96 label="" goto="" at=-1
+  ATTRS{serial} == "?*"
+  ENV{ID_SERIAL} = "$attr{serial}"
+384 /usr/lib/udev/rules.d/60-persistent-storage.rules:97 label="" goto="" at=-1
+  ENV{ID_NAME} == "?*"
+  ENV{ID_SERIAL} == "?*"
+  SYMLINK{} += "disk/by-id/mmc-$env{ID_NAME}_$env{ID_SERIAL}$env{.PART_SUFFIX}"
+385 /usr/lib/udev/rules.d/60-persistent-storage.rules:98 label="mmc_end" goto="" at=-1
+  LABEL{} = "mmc_end"
+386 /usr/lib/udev/rules.d/60-persistent-storage.rules:101 label="" goto="memstick_start" at=388
+  KERNEL{} == "msblk[0-9]|mspblk[0-9]|msblk[0-9]p[0-9]|mspblk[0-9]p[0-9]"
+  SUBSYSTEMS{} == "memstick"
+  GOTO{} = "memstick_start"
+387 /usr/lib/udev/rules.d/60-persistent-storage.rules:102 label="" goto="memstick_end" at=392
+  GOTO{} = "memstick_end"
+388 /usr/lib/udev/rules.d/60-persistent-storage.rules:103 label="memstick_start" goto="" at=-1
+  LABEL{} = "memstick_start"
+389 /usr/lib/udev/rules.d/60-persistent-storage.rules:104 label="" goto="" at=-1
+  ATTRS{name} == "?*"
+  ENV{ID_NAME} = "$attr{name}"
+390 /usr/lib/udev/rules.d/60-persistent-storage.rules:105 label="" goto="" at=-1
+  ATTRS{serial} == "?*"
+  ENV{ID_SERIAL} = "$attr{serial}"
+391 /usr/lib/udev/rules.d/60-persistent-storage.rules:106 label="" goto="" at=-1
+  ENV{ID_NAME} == "?*"
+  ENV{ID_SERIAL} == "?*"
+  SYMLINK{} += "disk/by-id/memstick-$env{ID_NAME}_$env{ID_SERIAL}$env{.PART_SUFFIX}"
+392 /usr/lib/udev/rules.d/60-persistent-storage.rules:107 label="memstick_end" goto="" at=-1
+  LABEL{} = "memstick_end"
+393 /usr/lib/udev/rules.d/60-persistent-storage.rules:110 label="" goto="" at=-1
+  ENV{DEVTYPE} == "disk"
+  DEVPATH{} != "*/virtual/*"
+  IMPORT{builtin} = "path_id"
+394 /usr/lib/udev/rules.d/60-persistent-storage.rules:111 label="" goto="" at=-1
+  ENV{DEVTYPE} == "disk"
+  SUBSYSTEMS{} == "nvme-subsystem"
+  IMPORT{builtin} = "path_id"
+395 /usr/lib/udev/rules.d/60-persistent-storage.rules:112 label="" goto="" at=-1
+  KERNEL{} == "mmcblk[0-9]boot[0-9]"
+  ENV{DEVTYPE} == "disk"
+  ENV{ID_PATH} == "?*"
+  SYMLINK{} += "disk/by-path/$env{ID_PATH}-boot%n"
+396 /usr/lib/udev/rules.d/60-persistent-storage.rules:113 label="" goto="" at=-1
+  KERNEL{} == "mmcblk[0-9]boot[0-9]"
+  ENV{DEVTYPE} == "disk"
+  ENV{ID_PATH_WITH_USB_REVISION} == "?*"
+  SYMLINK{} += "disk/by-path/$env{ID_PATH_WITH_USB_REVISION}-boot%n"
+397 /usr/lib/udev/rules.d/60-persistent-storage.rules:114 label="" goto="" at=-1
+  KERNEL{} != "mmcblk[0-9]boot[0-9]"
+  ENV{ID_PATH} == "?*"
+  SYMLINK{} += "disk/by-path/$env{ID_PATH}$env{.PART_SUFFIX}"
+398 /usr/lib/udev/rules.d/60-persistent-storage.rules:115 label="" goto="" at=-1
+  KERNEL{} != "mmcblk[0-9]boot[0-9]"
+  ENV{ID_PATH_ATA_COMPAT} == "?*"
+  SYMLINK{} += "disk/by-path/$env{ID_PATH_ATA_COMPAT}$env{.PART_SUFFIX}"
+399 /usr/lib/udev/rules.d/60-persistent-storage.rules:116 label="" goto="" at=-1
+  KERNEL{} != "mmcblk[0-9]boot[0-9]"
+  ENV{ID_PATH_WITH_USB_REVISION} == "?*"
+  SYMLINK{} += "disk/by-path/$env{ID_PATH_WITH_USB_REVISION}$env{.PART_SUFFIX}"
+400 /usr/lib/udev/rules.d/60-persistent-storage.rules:119 label="" goto="" at=-1
+  KERNEL{} == "vd*"
+  ENV{ID_PATH} == "pci-*"
+  SYMLINK{} += "disk/by-path/virtio-$env{ID_PATH}$env{.PART_SUFFIX}"
+401 /usr/lib/udev/rules.d/60-persistent-storage.rules:120 label="" goto="" at=-1
+  KERNEL{} == "vd*"
+  ENV{ID_PATH_WITH_USB_REVISION} == "pci-*"
+  SYMLINK{} += "disk/by-path/virtio-$env{ID_PATH_WITH_USB_REVISION}$env{.PART_SUFFIX}"
+402 /usr/lib/udev/rules.d/60-persistent-storage.rules:123 label="" goto="persistent_storage_blkid_probe_end" at=406
+  ENV{UDEV_DISABLE_PERSISTENT_STORAGE_BLKID_FLAG} == "1"
+  GOTO{} = "persistent_storage_blkid_probe_end"
+403 /usr/lib/udev/rules.d/60-persistent-storage.rules:126 label="" goto="" at=-1
+  KERNEL{} == "sr*"
+  ENV{DISK_EJECT_REQUEST} != "?*"
+  ENV{ID_CDROM_MEDIA_TRACK_COUNT_DATA} == "?*"
+  ENV{ID_CDROM_MEDIA_SESSION_LAST_OFFSET} == "?*"
+  IMPORT{builtin} = "blkid --hint=session_offset=$env{ID_CDROM_MEDIA_SESSION_LAST_OFFSET}"
+404 /usr/lib/udev/rules.d/60-persistent-storage.rules:129 label="" goto="" at=-1
+  KERNEL{} == "sr*"
+  ENV{DISK_EJECT_REQUEST} != "?*"
+  ENV{ID_CDROM_MEDIA_TRACK_COUNT_DATA} == "?*"
+  ENV{ID_CDROM_MEDIA_SESSION_LAST_OFFSET} == ""
+  IMPORT{builtin} = "blkid --noraid"
+405 /usr/lib/udev/rules.d/60-persistent-storage.rules:133 label="" goto="" at=-1
+  KERNEL{} != "sr*|mmcblk[0-9]boot[0-9]"
+  IMPORT{builtin} = "blkid"
+406 /usr/lib/udev/rules.d/60-persistent-storage.rules:135 label="persistent_storage_blkid_probe_end" goto="" at=-1
+  LABEL{} = "persistent_storage_blkid_probe_end"
+407 /usr/lib/udev/rules.d/60-persistent-storage.rules:138 label="" goto="" at=-1
+  ENV{ID_FS_USAGE} == "filesystem|other|crypto"
+  ENV{ID_FS_UUID_ENC} == "?*"
+  SYMLINK{} += "disk/by-uuid/$env{ID_FS_UUID_ENC}"
+408 /usr/lib/udev/rules.d/60-persistent-storage.rules:139 label="" goto="" at=-1
+  ENV{ID_FS_USAGE} == "filesystem|other|crypto"
+  ENV{ID_FS_LABEL_ENC} == "?*"
+  SYMLINK{} += "disk/by-label/$env{ID_FS_LABEL_ENC}"
+409 /usr/lib/udev/rules.d/60-persistent-storage.rules:142 label="" goto="" at=-1
+  ENV{ID_WWN_WITH_EXTENSION} == "?*"
+  SYMLINK{} += "disk/by-id/wwn-$env{ID_WWN_WITH_EXTENSION}$env{.PART_SUFFIX}"
+410 /usr/lib/udev/rules.d/60-persistent-storage.rules:145 label="" goto="" at=-1
+  ENV{ID_PART_ENTRY_UUID} == "?*"
+  SYMLINK{} += "disk/by-partuuid/$env{ID_PART_ENTRY_UUID}"
+411 /usr/lib/udev/rules.d/60-persistent-storage.rules:146 label="" goto="" at=-1
+  ENV{ID_PART_ENTRY_SCHEME} == "gpt"
+  ENV{ID_PART_ENTRY_NAME} == "?*"
+  SYMLINK{} += "disk/by-partlabel/$env{ID_PART_ENTRY_NAME}"
+412 /usr/lib/udev/rules.d/60-persistent-storage.rules:149 label="" goto="persistent_storage_by-path_parts_end" at=419
+  ENV{ID_PATH} == ""
+  GOTO{} = "persistent_storage_by-path_parts_end"
+413 /usr/lib/udev/rules.d/60-persistent-storage.rules:150 label="" goto="persistent_storage_by-path_parts_end" at=419
+  ENV{DEVTYPE} != "partition"
+  GOTO{} = "persistent_storage_by-path_parts_end"
+414 /usr/lib/udev/rules.d/60-persistent-storage.rules:152 label="" goto="" at=-1
+  SYMLINK{} += "disk/by-path/$env{ID_PATH}-part/by-partnum/%n"
+415 /usr/lib/udev/rules.d/60-persistent-storage.rules:153 label="" goto="" at=-1
+  ENV{ID_PART_ENTRY_UUID} == "?*"
+  SYMLINK{} += "disk/by-path/$env{ID_PATH}-part/by-partuuid/$env{ID_PART_ENTRY_UUID}"
+416 /usr/lib/udev/rules.d/60-persistent-storage.rules:154 label="" goto="" at=-1
+  ENV{ID_PART_ENTRY_SCHEME} == "gpt"
+  ENV{ID_PART_ENTRY_NAME} == "?*"
+  SYMLINK{} += "disk/by-path/$env{ID_PATH}-part/by-partlabel/$env{ID_PART_ENTRY_NAME}"
+417 /usr/lib/udev/rules.d/60-persistent-storage.rules:156 label="" goto="" at=-1
+  ENV{ID_FS_USAGE} == "filesystem|other|crypto"
+  ENV{ID_FS_UUID_ENC} == "?*"
+  SYMLINK{} += "disk/by-path/$env{ID_PATH}-part/by-uuid/$env{ID_FS_UUID_ENC}"
+418 /usr/lib/udev/rules.d/60-persistent-storage.rules:157 label="" goto="" at=-1
+  ENV{ID_FS_USAGE} == "filesystem|other|crypto"
+  ENV{ID_FS_LABEL_ENC} == "?*"
+  SYMLINK{} += "disk/by-path/$env{ID_PATH}-part/by-label/$env{ID_FS_LABEL_ENC}"
+419 /usr/lib/udev/rules.d/60-persistent-storage.rules:159 label="persistent_storage_by-path_parts_end" goto="" at=-1
+  LABEL{} = "persistent_storage_by-path_parts_end"
+420 /usr/lib/udev/rules.d/60-persistent-storage.rules:164 label="" goto="" at=-1
+  ENV{DISKSEQ} == "?*"
+  ENV{ID_IGNORE_DISKSEQ} != "1"
+  SYMLINK{} += "disk/by-diskseq/$env{DISKSEQ}$env{.PART_SUFFIX}"
+421 /usr/lib/udev/rules.d/60-persistent-storage.rules:167 label="" goto="" at=-1
+  ENV{ID_LOOP_BACKING_DEVICE} != ""
+  ENV{ID_LOOP_BACKING_INODE} != ""
+  SYMLINK{} += "disk/by-loop-inode/$env{ID_LOOP_BACKING_DEVICE}-$env{ID_LOOP_BACKING_INODE}$env{.PART_SUFFIX}"
+422 /usr/lib/udev/rules.d/60-persistent-storage.rules:173 label="" goto="" at=-1
+  ENV{ID_LOOP_BACKING_FILENAME_ENC} != ""
+  SYMLINK{} += "disk/by-loop-ref/$env{ID_LOOP_BACKING_FILENAME_ENC}$env{.PART_SUFFIX}"
+423 /usr/lib/udev/rules.d/60-persistent-storage.rules:175 label="persistent_storage_end" goto="" at=-1
+  LABEL{} = "persistent_storage_end"
+424 /usr/lib/udev/rules.d/60-persistent-v4l.rules:3 label="" goto="persistent_v4l_end" at=437
+  ACTION{} == "remove"
+  GOTO{} = "persistent_v4l_end"
+425 /usr/lib/udev/rules.d/60-persistent-v4l.rules:4 label="" goto="persistent_v4l_end" at=437
+  SUBSYSTEM{} != "video4linux"
+  GOTO{} = "persistent_v4l_end"
+426 /usr/lib/udev/rules.d/60-persistent-v4l.rules:5 label="" goto="persistent_v4l_end" at=437
+  ENV{MAJOR} == ""
+  GOTO{} = "persistent_v4l_end"
+427 /usr/lib/udev/rules.d/60-persistent-v4l.rules:7 label="" goto="" at=-1
+  IMPORT{program} = "v4l_id $devnode"
+428 /usr/lib/udev/rules.d/60-persistent-v4l.rules:9 label="" goto="" at=-1
+  SUBSYSTEMS{} == "usb"
+  IMPORT{builtin} = "usb_id"
+429 /usr/lib/udev/rules.d/60-persistent-v4l.rules:10 label="" goto="" at=-1
+  KERNEL{} == "video*"
+  ENV{ID_SERIAL} == "?*"
+  SYMLINK{} += "v4l/by-id/$env{ID_BUS}-$env{ID_SERIAL}-video-index$attr{index}"
+430 /usr/lib/udev/rules.d/60-persistent-v4l.rules:13 label="" goto="persistent_v4l_end" at=437
+  TEST{} != "index"
+  GOTO{} = "persistent_v4l_end"
+431 /usr/lib/udev/rules.d/60-persistent-v4l.rules:14 label="" goto="persistent_v4l_end" at=437
+  ATTR{index} != "?*"
+  GOTO{} = "persistent_v4l_end"
+432 /usr/lib/udev/rules.d/60-persistent-v4l.rules:16 label="" goto="" at=-1
+  IMPORT{builtin} = "path_id"
+433 /usr/lib/udev/rules.d/60-persistent-v4l.rules:17 label="" goto="" at=-1
+  KERNEL{} == "video*|vbi*"
+  ENV{ID_PATH} == "?*"
+  SYMLINK{} += "v4l/by-path/$env{ID_PATH}-video-index$attr{index}"
+434 /usr/lib/udev/rules.d/60-persistent-v4l.rules:18 label="" goto="" at=-1
+  KERNEL{} == "video*|vbi*"
+  ENV{ID_PATH_WITH_USB_REVISION} == "?*"
+  SYMLINK{} += "v4l/by-path/$env{ID_PATH_WITH_USB_REVISION}-video-index$attr{index}"
+435 /usr/lib/udev/rules.d/60-persistent-v4l.rules:19 label="" goto="" at=-1
+  KERNEL{} == "audio*"
+  ENV{ID_PATH} == "?*"
+  SYMLINK{} += "v4l/by-path/$env{ID_PATH}-audio-index$attr{index}"
+436 /usr/lib/udev/rules.d/60-persistent-v4l.rules:20 label="" goto="" at=-1
+  KERNEL{} == "audio*"
+  ENV{ID_PATH_WITH_USB_REVISION} == "?*"
+  SYMLINK{} += "v4l/by-path/$env{ID_PATH_WITH_USB_REVISION}-audio-index$attr{index}"
+437 /usr/lib/udev/rules.d/60-persistent-v4l.rules:22 label="persistent_v4l_end" goto="" at=-1
+  LABEL{} = "persistent_v4l_end"
+438 /usr/lib/udev/rules.d/60-sensor.rules:3 label="" goto="sensor_end" at=445
+  ACTION{} == "remove"
+  GOTO{} = "sensor_end"
+439 /usr/lib/udev/rules.d/60-sensor.rules:6 label="" goto="sensor_end" at=445
+  SUBSYSTEM{} == "iio"
+  KERNEL{} == "iio*"
+  SUBSYSTEMS{} == "usb|i2c|platform"
+  ATTR{label} != ""
+  IMPORT{builtin} = "hwdb 'sensor:$attr{label}:modalias:$attr{modalias}:$attr{[dmi/id]modalias}'"
+  GOTO{} = "sensor_end"
+440 /usr/lib/udev/rules.d/60-sensor.rules:11 label="" goto="sensor_end" at=445
+  SUBSYSTEM{} == "iio"
+  KERNEL{} == "iio*"
+  SUBSYSTEMS{} == "platform"
+  ATTR{name} == "cros-ec-accel|cros-ec-accel-legacy"
+  ATTR{location} == "base"
+  IMPORT{builtin} = "hwdb 'sensor:accel-base:modalias:$attr{modalias}:$attr{[dmi/id]modalias}'"
+  GOTO{} = "sensor_end"
+441 /usr/lib/udev/rules.d/60-sensor.rules:16 label="" goto="sensor_end" at=445
+  SUBSYSTEM{} == "iio"
+  KERNEL{} == "iio*"
+  SUBSYSTEMS{} == "platform"
+  ATTR{name} == "cros-ec-accel|cros-ec-accel-legacy"
+  ATTR{location} == "lid"
+  IMPORT{builtin} = "hwdb 'sensor:accel-display:modalias:$attr{modalias}:$attr{[dmi/id]modalias}'"
+  GOTO{} = "sensor_end"
+442 /usr/lib/udev/rules.d/60-sensor.rules:22 label="" goto="sensor_end" at=445
+  SUBSYSTEM{} == "iio"
+  KERNEL{} == "iio*"
+  SUBSYSTEMS{} == "usb|i2c|platform"
+  IMPORT{builtin} = "hwdb 'sensor:modalias:$attr{modalias}:$attr{[dmi/id]modalias}'"
+  GOTO{} = "sensor_end"
+443 /usr/lib/udev/rules.d/60-sensor.rules:26 label="" goto="sensor_end" at=445
+  SUBSYSTEM{} == "input"
+  ENV{ID_INPUT_ACCELEROMETER} == "1"
+  SUBSYSTEMS{} == "acpi"
+  IMPORT{builtin} = "hwdb 'sensor:modalias:acpi:$attr{hid}:$attr{[dmi/id]modalias}'"
+  GOTO{} = "sensor_end"
+444 /usr/lib/udev/rules.d/60-sensor.rules:30 label="" goto="sensor_end" at=445
+  SUBSYSTEM{} == "input"
+  ENV{ID_INPUT_ACCELEROMETER} == "1"
+  SUBSYSTEMS{} == "platform"
+  IMPORT{builtin} = "hwdb 'sensor:modalias:platform:$id:$attr{[dmi/id]modalias}'"
+  GOTO{} = "sensor_end"
+445 /usr/lib/udev/rules.d/60-sensor.rules:34 label="sensor_end" goto="" at=-1
+  LABEL{} = "sensor_end"
+446 /usr/lib/udev/rules.d/60-serial.rules:3 label="" goto="serial_end" at=462
+  ACTION{} == "remove"
+  GOTO{} = "serial_end"
+447 /usr/lib/udev/rules.d/60-serial.rules:4 label="" goto="serial_end" at=462
+  SUBSYSTEM{} != "tty"
+  GOTO{} = "serial_end"
+448 /usr/lib/udev/rules.d/60-serial.rules:6 label="" goto="" at=-1
+  SUBSYSTEMS{} == "usb"
+  IMPORT{builtin} = "usb_id"
+  IMPORT{builtin} = "hwdb --subsystem=usb"
+449 /usr/lib/udev/rules.d/60-serial.rules:7 label="" goto="" at=-1
+  SUBSYSTEMS{} == "pci"
+  ENV{ID_BUS} == ""
+  ENV{ID_BUS} = "pci"
+  ENV{ID_VENDOR_ID} = "$attr{vendor}"
+  ENV{ID_MODEL_ID} = "$attr{device}"
+  IMPORT{builtin} = "hwdb --subsystem=pci"
+450 /usr/lib/udev/rules.d/60-serial.rules:12 label="" goto="serial_end" at=462
+  KERNEL{} != "ttyUSB[0-9]*|ttyACM[0-9]*"
+  GOTO{} = "serial_end"
+451 /usr/lib/udev/rules.d/60-serial.rules:14 label="" goto="" at=-1
+  SUBSYSTEMS{} == "usb-serial"
+  ENV{.ID_PORT} = "$attr{port_number}"
+452 /usr/lib/udev/rules.d/60-serial.rules:16 label="" goto="" at=-1
+  IMPORT{builtin} = "path_id"
+453 /usr/lib/udev/rules.d/60-serial.rules:17 label="" goto="" at=-1
+  ENV{ID_PATH} == "?*"
+  ENV{.ID_PORT} == ""
+  SYMLINK{} += "serial/by-path/$env{ID_PATH}"
+454 /usr/lib/udev/rules.d/60-serial.rules:18 label="" goto="" at=-1
+  ENV{ID_PATH_WITH_USB_REVISION} == "?*"
+  ENV{.ID_PORT} == ""
+  SYMLINK{} += "serial/by-path/$env{ID_PATH_WITH_USB_REVISION}"
+455 /usr/lib/udev/rules.d/60-serial.rules:19 label="" goto="" at=-1
+  ENV{ID_PATH} == "?*"
+  ENV{.ID_PORT} == "?*"
+  SYMLINK{} += "serial/by-path/$env{ID_PATH}-port$env{.ID_PORT}"
+456 /usr/lib/udev/rules.d/60-serial.rules:20 label="" goto="" at=-1
+  ENV{ID_PATH_WITH_USB_REVISION} == "?*"
+  ENV{.ID_PORT} == "?*"
+  SYMLINK{} += "serial/by-path/$env{ID_PATH_WITH_USB_REVISION}-port$env{.ID_PORT}"
+457 /usr/lib/udev/rules.d/60-serial.rules:22 label="" goto="serial_end" at=462
+  ENV{ID_BUS} == ""
+  GOTO{} = "serial_end"
+458 /usr/lib/udev/rules.d/60-serial.rules:23 label="" goto="serial_end" at=462
+  ENV{ID_SERIAL} == ""
+  GOTO{} = "serial_end"
+459 /usr/lib/udev/rules.d/60-serial.rules:24 label="" goto="serial_end" at=462
+  ENV{ID_USB_INTERFACE_NUM} == ""
+  GOTO{} = "serial_end"
+460 /usr/lib/udev/rules.d/60-serial.rules:25 label="" goto="" at=-1
+  ENV{.ID_PORT} == ""
+  SYMLINK{} += "serial/by-id/$env{ID_BUS}-$env{ID_SERIAL}-if$env{ID_USB_INTERFACE_NUM}"
+461 /usr/lib/udev/rules.d/60-serial.rules:26 label="" goto="" at=-1
+  ENV{.ID_PORT} == "?*"
+  SYMLINK{} += "serial/by-id/$env{ID_BUS}-$env{ID_SERIAL}-if$env{ID_USB_INTERFACE_NUM}-port$env{.ID_PORT}"
+462 /usr/lib/udev/rules.d/60-serial.rules:28 label="serial_end" goto="" at=-1
+  LABEL{} = "serial_end"
+463 /usr/lib/udev/rules.d/60-tpm-udev.rules:3 label="" goto="" at=-1
+  KERNEL{} == "tpm[0-9]*"
+  TAG{} += "systemd"
+  MODE{} = "0660"
+  OWNER{} = "tss"
+464 /usr/lib/udev/rules.d/60-tpm-udev.rules:4 label="" goto="" at=-1
+  KERNEL{} == "tpmrm[0-9]*"
+  TAG{} += "systemd"
+  MODE{} = "0660"
+  OWNER{} = "tss"
+  GROUP{} = "tss"
+465 /usr/lib/udev/rules.d/61-apt.rules:1 label="" goto="" at=-1
+  ACTION{} == "change"
+  SUBSYSTEM{} == "power_supply"
+  KERNEL{} == "AC"
+  ATTR{online} == "1"
+  TAG{} += "systemd"
+  ENV{SYSTEMD_WANTS} += "apt-daily.service"
+466 /usr/lib/udev/rules.d/61-persistent-storage-android.rules:6 label="" goto="" at=-1
+  ACTION{} != "remove"
+  KERNEL{} == "mmcblk[0-9]p[0-9]"
+  ENV{PARTNAME} == "?*"
+  SYMLINK{} += "disk/by-partlabel/$env{PARTNAME}"
+467 /usr/lib/udev/rules.d/64-btrfs.rules:3 label="" goto="btrfs_end" at=474
+  SUBSYSTEM{} != "block"
+  GOTO{} = "btrfs_end"
+468 /usr/lib/udev/rules.d/64-btrfs.rules:4 label="" goto="btrfs_end" at=474
+  ACTION{} == "remove"
+  GOTO{} = "btrfs_end"
+469 /usr/lib/udev/rules.d/64-btrfs.rules:5 label="" goto="btrfs_end" at=474
+  ENV{ID_FS_TYPE} != "btrfs"
+  GOTO{} = "btrfs_end"
+470 /usr/lib/udev/rules.d/64-btrfs.rules:6 label="" goto="btrfs_end" at=474
+  ENV{SYSTEMD_READY} == "0"
+  GOTO{} = "btrfs_end"
+471 /usr/lib/udev/rules.d/64-btrfs.rules:9 label="" goto="" at=-1
+  IMPORT{builtin} = "btrfs ready $devnode"
+472 /usr/lib/udev/rules.d/64-btrfs.rules:12 label="" goto="" at=-1
+  ENV{ID_BTRFS_READY} == "0"
+  ENV{SYSTEMD_READY} = "0"
+473 /usr/lib/udev/rules.d/64-btrfs.rules:15 label="" goto="" at=-1
+  ENV{ID_BTRFS_READY} == "1"
+  RUN{} += "/usr/bin/udevadm trigger -s block -p ID_BTRFS_READY=0"
+474 /usr/lib/udev/rules.d/64-btrfs.rules:17 label="btrfs_end" goto="" at=-1
+  LABEL{} = "btrfs_end"
+475 /usr/lib/udev/rules.d/64-ext4.rules:13 label="" goto="" at=-1
+  SUBSYSTEM{} == "block"
+  ENV{ID_FS_TYPE} == "ext2|ext3|ext4|ext4dev|jbd"
+  ENV{UDISKS_AUTO} = "0"
+476 /usr/lib/udev/rules.d/65-libwacom.rules:3 label="" goto="libwacom_end" at=485
+  ACTION{} == "remove"
+  GOTO{} = "libwacom_end"
+477 /usr/lib/udev/rules.d/65-libwacom.rules:4 label="" goto="libwacom_end" at=485
+  KERNEL{} != "event[0-9]*"
+  GOTO{} = "libwacom_end"
+478 /usr/lib/udev/rules.d/65-libwacom.rules:7 label="" goto="libwacom_end" at=485
+  ATTRS{name} == "* Consumer Control"
+  GOTO{} = "libwacom_end"
+479 /usr/lib/udev/rules.d/65-libwacom.rules:8 label="" goto="libwacom_end" at=485
+  ATTRS{name} == "* System Control"
+  GOTO{} = "libwacom_end"
+480 /usr/lib/udev/rules.d/65-libwacom.rules:9 label="" goto="libwacom_end" at=485
+  ATTRS{name} == "* Keyboard"
+  GOTO{} = "libwacom_end"
+481 /usr/lib/udev/rules.d/65-libwacom.rules:12 label="" goto="libwacom_end" at=485
+  ENV{ID_BUS} == "tty|pnp"
+  ATTRS{id} == "WACf*"
+  ENV{ID_INPUT} = "1"
+  ENV{ID_INPUT_TABLET} = "1"
+  GOTO{} = "libwacom_end"
+482 /usr/lib/udev/rules.d/65-libwacom.rules:13 label="" goto="libwacom_end" at=485
+  ENV{ID_BUS} == "tty|pnp"
+  ATTRS{id} == "FUJ*"
+  ENV{ID_INPUT} = "1"
+  ENV{ID_INPUT_TABLET} = "1"
+  GOTO{} = "libwacom_end"
+483 /usr/lib/udev/rules.d/65-libwacom.rules:19 label="" goto="" at=-1
+  KERNELS{} == "input*"
+  IMPORT{builtin} = "hwdb --subsystem=input '--lookup-prefix=libwacom:name:$attr{name}:'"
+484 /usr/lib/udev/rules.d/65-libwacom.rules:24 label="" goto="" at=-1
+  ENV{ID_INPUT_JOYSTICK} == "0"
+  ENV{ID_INPUT_JOYSTICK} = ""
+485 /usr/lib/udev/rules.d/65-libwacom.rules:26 label="libwacom_end" goto="" at=-1
+  LABEL{} = "libwacom_end"
+486 /usr/lib/udev/rules.d/70-camera.rules:3 label="" goto="camera_end" at=488
+  ACTION{} == "remove"
+  GOTO{} = "camera_end"
+487 /usr/lib/udev/rules.d/70-camera.rules:5 label="" goto="camera_end" at=488
+  SUBSYSTEM{} == "video4linux"
+  ENV{ID_BUS} == "usb"
+  IMPORT{builtin} = "hwdb 'camera:usb:v$env{ID_VENDOR_ID}p$env{ID_MODEL_ID}:name:$attr{name}:'"
+  GOTO{} = "camera_end"
+488 /usr/lib/udev/rules.d/70-camera.rules:9 label="camera_end" goto="" at=-1
+  LABEL{} = "camera_end"
+489 /usr/lib/udev/rules.d/70-joystick.rules:3 label="" goto="joystick_end" at=494
+  ACTION{} == "remove"
+  GOTO{} = "joystick_end"
+490 /usr/lib/udev/rules.d/70-joystick.rules:4 label="" goto="joystick_end" at=494
+  ENV{ID_INPUT_JOYSTICK} == ""
+  GOTO{} = "joystick_end"
+491 /usr/lib/udev/rules.d/70-joystick.rules:5 label="" goto="joystick_end" at=494
+  KERNEL{} != "event*"
+  GOTO{} = "joystick_end"
+492 /usr/lib/udev/rules.d/70-joystick.rules:8 label="" goto="joystick_end" at=494
+  KERNELS{} == "input*"
+  ENV{ID_BUS} != ""
+  IMPORT{builtin} = "hwdb 'joystick:$env{ID_BUS}:v$attr{id/vendor}p$attr{id/product}:name:$attr{name}:'"
+  GOTO{} = "joystick_end"
+493 /usr/lib/udev/rules.d/70-joystick.rules:15 label="" goto="" at=-1
+  ENV{ID_INPUT_JOYSTICK_INTEGRATION} != ""
+  ENV{ID_INTEGRATION} = "$env{ID_INPUT_JOYSTICK_INTEGRATION}"
+494 /usr/lib/udev/rules.d/70-joystick.rules:17 label="joystick_end" goto="" at=-1
+  LABEL{} = "joystick_end"
+495 /usr/lib/udev/rules.d/70-memory.rules:3 label="" goto="memory_end" at=498
+  ACTION{} == "remove"
+  GOTO{} = "memory_end"
+496 /usr/lib/udev/rules.d/70-memory.rules:4 label="" goto="memory_end" at=498
+  SUBSYSTEM{} != "dmi"
+  GOTO{} = "memory_end"
+497 /usr/lib/udev/rules.d/70-memory.rules:6 label="" goto="" at=-1
+  IMPORT{program} = "dmi_memory_id"
+498 /usr/lib/udev/rules.d/70-memory.rules:8 label="memory_end" goto="" at=-1
+  LABEL{} = "memory_end"
+499 /usr/lib/udev/rules.d/70-mouse.rules:3 label="" goto="mouse_end" at=505
+  ACTION{} == "remove"
+  GOTO{} = "mouse_end"
+500 /usr/lib/udev/rules.d/70-mouse.rules:4 label="" goto="mouse_end" at=505
+  KERNEL{} != "event*"
+  GOTO{} = "mouse_end"
+501 /usr/lib/udev/rules.d/70-mouse.rules:5 label="" goto="mouse_end" at=505
+  ENV{ID_INPUT_MOUSE} == ""
+  GOTO{} = "mouse_end"
+502 /usr/lib/udev/rules.d/70-mouse.rules:8 label="" goto="mouse_end" at=505
+  KERNELS{} == "input*"
+  ENV{ID_BUS} == "usb"
+  IMPORT{builtin} = "hwdb 'mouse:$env{ID_BUS}:v$attr{id/vendor}p$attr{id/product}:name:$attr{name}:'"
+  GOTO{} = "mouse_end"
+503 /usr/lib/udev/rules.d/70-mouse.rules:11 label="" goto="mouse_end" at=505
+  KERNELS{} == "input*"
+  ENV{ID_BUS} == "bluetooth"
+  IMPORT{builtin} = "hwdb 'mouse:$env{ID_BUS}:v$attr{id/vendor}p$attr{id/product}:name:$attr{name}:'"
+  GOTO{} = "mouse_end"
+504 /usr/lib/udev/rules.d/70-mouse.rules:14 label="" goto="mouse_end" at=505
+  DRIVERS{} == "psmouse"
+  SUBSYSTEMS{} == "serio"
+  IMPORT{builtin} = "hwdb 'mouse:ps2::name:$attr{device/name}:'"
+  GOTO{} = "mouse_end"
+505 /usr/lib/udev/rules.d/70-mouse.rules:18 label="mouse_end" goto="" at=-1
+  LABEL{} = "mouse_end"
+506 /usr/lib/udev/rules.d/70-power-switch.rules:10 label="" goto="power_switch_end" at=509
+  ACTION{} == "remove"
+  GOTO{} = "power_switch_end"
+507 /usr/lib/udev/rules.d/70-power-switch.rules:12 label="" goto="" at=-1
+  SUBSYSTEM{} == "input"
+  KERNEL{} == "event*"
+  ENV{ID_INPUT_SWITCH} == "1"
+  TAG{} += "power-switch"
+508 /usr/lib/udev/rules.d/70-power-switch.rules:13 label="" goto="" at=-1
+  SUBSYSTEM{} == "input"
+  KERNEL{} == "event*"
+  ENV{ID_INPUT_KEY} == "1"
+  TAG{} += "power-switch"
+509 /usr/lib/udev/rules.d/70-power-switch.rules:15 label="power_switch_end" goto="" at=-1
+  LABEL{} = "power_switch_end"
+510 /usr/lib/udev/rules.d/70-touchpad.rules:3 label="" goto="touchpad_end" at=515
+  ACTION{} == "remove"
+  GOTO{} = "touchpad_end"
+511 /usr/lib/udev/rules.d/70-touchpad.rules:4 label="" goto="touchpad_end" at=515
+  ENV{ID_INPUT} == ""
+  GOTO{} = "touchpad_end"
+512 /usr/lib/udev/rules.d/70-touchpad.rules:5 label="" goto="touchpad_end" at=515
+  ENV{ID_INPUT_TOUCHPAD} == ""
+  GOTO{} = "touchpad_end"
+513 /usr/lib/udev/rules.d/70-touchpad.rules:6 label="" goto="touchpad_end" at=515
+  KERNEL{} != "event*"
+  GOTO{} = "touchpad_end"
+514 /usr/lib/udev/rules.d/70-touchpad.rules:9 label="" goto="touchpad_end" at=515
+  KERNELS{} == "input*"
+  ENV{ID_BUS} != ""
+  IMPORT{builtin} = "hwdb 'touchpad:$env{ID_BUS}:v$attr{id/vendor}p$attr{id/product}:name:$attr{name}:'"
+  GOTO{} = "touchpad_end"
+515 /usr/lib/udev/rules.d/70-touchpad.rules:13 label="touchpad_end" goto="" at=-1
+  LABEL{} = "touchpad_end"
+516 /usr/lib/udev/rules.d/70-uaccess.rules:10 label="" goto="uaccess_end" at=559
+  ACTION{} == "remove"
+  GOTO{} = "uaccess_end"
+517 /usr/lib/udev/rules.d/70-uaccess.rules:11 label="" goto="uaccess_end" at=559
+  ENV{MAJOR} == ""
+  GOTO{} = "uaccess_end"
+518 /usr/lib/udev/rules.d/70-uaccess.rules:14 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ENV{ID_USB_INTERFACES} == "*:060101:*"
+  TAG{} += "uaccess"
+519 /usr/lib/udev/rules.d/70-uaccess.rules:17 label="" goto="" at=-1
+  ENV{ID_GPHOTO2} == "?*"
+  TAG{} += "uaccess"
+520 /usr/lib/udev/rules.d/70-uaccess.rules:20 label="" goto="" at=-1
+  ENV{libsane_matched} == "yes"
+  TAG{} += "uaccess"
+521 /usr/lib/udev/rules.d/70-uaccess.rules:23 label="" goto="" at=-1
+  ENV{ID_HPLIP} == "1"
+  TAG{} += "uaccess"
+522 /usr/lib/udev/rules.d/70-uaccess.rules:26 label="" goto="" at=-1
+  SUBSYSTEM{} == "block"
+  ENV{ID_CDROM} == "1"
+  TAG{} += "uaccess"
+523 /usr/lib/udev/rules.d/70-uaccess.rules:27 label="" goto="" at=-1
+  SUBSYSTEM{} == "scsi_generic"
+  SUBSYSTEMS{} == "scsi"
+  ATTRS{type} == "4|5"
+  TAG{} += "uaccess"
+524 /usr/lib/udev/rules.d/70-uaccess.rules:30 label="" goto="" at=-1
+  SUBSYSTEM{} == "sound"
+  TAG{} += "uaccess"
+  OPTIONS{} += "static_node=snd/timer"
+  OPTIONS{} += "static_node=snd/seq"
+525 /usr/lib/udev/rules.d/70-uaccess.rules:34 label="" goto="" at=-1
+  SUBSYSTEM{} == "video4linux"
+  TAG{} += "uaccess"
+526 /usr/lib/udev/rules.d/70-uaccess.rules:35 label="" goto="" at=-1
+  SUBSYSTEM{} == "dvb"
+  TAG{} += "uaccess"
+527 /usr/lib/udev/rules.d/70-uaccess.rules:36 label="" goto="" at=-1
+  SUBSYSTEM{} == "media"
+  TAG{} += "uaccess"
+528 /usr/lib/udev/rules.d/70-uaccess.rules:38 label="" goto="" at=-1
+  KERNEL{} == "udmabuf"
+  TAG{} += "uaccess"
+529 /usr/lib/udev/rules.d/70-uaccess.rules:41 label="" goto="" at=-1
+  SUBSYSTEM{} == "firewire"
+  TEST{} == "units"
+  ENV{IEEE1394_UNIT_FUNCTION_MIDI} == "1"
+  TAG{} += "uaccess"
+530 /usr/lib/udev/rules.d/70-uaccess.rules:42 label="" goto="" at=-1
+  SUBSYSTEM{} == "firewire"
+  TEST{} == "units"
+  ENV{IEEE1394_UNIT_FUNCTION_AUDIO} == "1"
+  TAG{} += "uaccess"
+531 /usr/lib/udev/rules.d/70-uaccess.rules:43 label="" goto="" at=-1
+  SUBSYSTEM{} == "firewire"
+  TEST{} == "units"
+  ENV{IEEE1394_UNIT_FUNCTION_VIDEO} == "1"
+  TAG{} += "uaccess"
+532 /usr/lib/udev/rules.d/70-uaccess.rules:46 label="" goto="" at=-1
+  SUBSYSTEM{} == "drm"
+  KERNEL{} == "card*"
+  TAG{} += "uaccess"
+533 /usr/lib/udev/rules.d/70-uaccess.rules:48 label="" goto="" at=-1
+  SUBSYSTEM{} == "drm"
+  KERNEL{} == "renderD*"
+  TAG{} += "uaccess"
+  TAG{} += "xaccess-render"
+534 /usr/lib/udev/rules.d/70-uaccess.rules:50 label="" goto="" at=-1
+  SUBSYSTEM{} == "accel"
+  KERNEL{} == "accel*"
+  TAG{} += "uaccess"
+  TAG{} += "xaccess-accel"
+535 /usr/lib/udev/rules.d/70-uaccess.rules:52 label="" goto="" at=-1
+  SUBSYSTEM{} == "kfd"
+  KERNEL{} == "kfd"
+  TAG{} += "uaccess"
+  TAG{} += "xaccess-render"
+536 /usr/lib/udev/rules.d/70-uaccess.rules:54 label="" goto="" at=-1
+  SUBSYSTEM{} == "misc"
+  KERNEL{} == "kvm"
+  TAG{} += "uaccess"
+537 /usr/lib/udev/rules.d/70-uaccess.rules:57 label="" goto="" at=-1
+  ENV{ID_SMARTCARD_READER} == "?*"
+  TAG{} += "uaccess"
+538 /usr/lib/udev/rules.d/70-uaccess.rules:60 label="" goto="" at=-1
+  ENV{ID_SECURITY_TOKEN} == "?*"
+  TAG{} += "uaccess"
+539 /usr/lib/udev/rules.d/70-uaccess.rules:63 label="" goto="" at=-1
+  ENV{ID_PDA} == "?*"
+  TAG{} += "uaccess"
+540 /usr/lib/udev/rules.d/70-uaccess.rules:66 label="" goto="" at=-1
+  ENV{ID_REMOTE_CONTROL} == "1"
+  TAG{} += "uaccess"
+541 /usr/lib/udev/rules.d/70-uaccess.rules:69 label="" goto="" at=-1
+  SUBSYSTEM{} == "input"
+  ENV{ID_INPUT_JOYSTICK} == "?*"
+  TAG{} += "uaccess"
+542 /usr/lib/udev/rules.d/70-uaccess.rules:72 label="" goto="" at=-1
+  ENV{COLOR_MEASUREMENT_DEVICE} == "?*"
+  TAG{} += "uaccess"
+543 /usr/lib/udev/rules.d/70-uaccess.rules:75 label="" goto="" at=-1
+  ENV{DDC_DEVICE} == "?*"
+  TAG{} += "uaccess"
+544 /usr/lib/udev/rules.d/70-uaccess.rules:78 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ENV{ID_MEDIA_PLAYER} == "?*"
+  TAG{} += "uaccess"
+545 /usr/lib/udev/rules.d/70-uaccess.rules:92 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ENV{ID_USB_INTERFACES} == "*:dc0201:*|*:ff4201:*|*:ff4203:*"
+  ENV{ID_DEBUG_APPLIANCE} = "android"
+546 /usr/lib/udev/rules.d/70-uaccess.rules:95 label="" goto="" at=-1
+  ENV{ID_SOFTWARE_RADIO} == "?*"
+  TAG{} += "uaccess"
+547 /usr/lib/udev/rules.d/70-uaccess.rules:98 label="" goto="" at=-1
+  ENV{ID_MAKER_TOOL} == "?*"
+  TAG{} += "uaccess"
+548 /usr/lib/udev/rules.d/70-uaccess.rules:101 label="" goto="" at=-1
+  ENV{ID_SIGNAL_ANALYZER} == "?*"
+  ENV{DEVTYPE} == "usb_device"
+  TAG{} += "uaccess"
+549 /usr/lib/udev/rules.d/70-uaccess.rules:102 label="" goto="" at=-1
+  ENV{ID_SIGNAL_ANALYZER} == "?*"
+  KERNEL{} == "ttyACM[0-9]*"
+  TAG{} += "uaccess"
+550 /usr/lib/udev/rules.d/70-uaccess.rules:105 label="" goto="" at=-1
+  KERNEL{} == "rfkill"
+  SUBSYSTEM{} == "misc"
+  TAG{} += "uaccess"
+551 /usr/lib/udev/rules.d/70-uaccess.rules:109 label="" goto="" at=-1
+  SUBSYSTEM{} == "hidraw"
+  ENV{ID_AV_PRODUCTION_CONTROLLER} == "1"
+  TAG{} += "uaccess"
+552 /usr/lib/udev/rules.d/70-uaccess.rules:114 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ENV{ID_AV_PRODUCTION_CONTROLLER} == "1"
+  TAG{} += "uaccess"
+553 /usr/lib/udev/rules.d/70-uaccess.rules:117 label="" goto="" at=-1
+  SUBSYSTEM{} == "hidraw"
+  ENV{ID_AV_LIGHTS} == "1"
+  TAG{} += "uaccess"
+554 /usr/lib/udev/rules.d/70-uaccess.rules:118 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ENV{ID_AV_LIGHTS} == "1"
+  TAG{} += "uaccess"
+555 /usr/lib/udev/rules.d/70-uaccess.rules:121 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ENV{ID_HARDWARE_WALLET} == "1"
+  TAG{} += "uaccess"
+556 /usr/lib/udev/rules.d/70-uaccess.rules:122 label="" goto="" at=-1
+  SUBSYSTEM{} == "hidraw"
+  ENV{ID_HARDWARE_WALLET} == "1"
+  TAG{} += "uaccess"
+557 /usr/lib/udev/rules.d/70-uaccess.rules:126 label="" goto="" at=-1
+  SUBSYSTEM{} == "hidraw"
+  ENV{ID_INPUT_3D_MOUSE} == "1"
+  TAG{} += "uaccess"
+558 /usr/lib/udev/rules.d/70-uaccess.rules:129 label="" goto="" at=-1
+  ENV{ID_DEBUG_APPLIANCE} == "?*"
+  TAG{} += "uaccess"
+559 /usr/lib/udev/rules.d/70-uaccess.rules:131 label="uaccess_end" goto="" at=-1
+  LABEL{} = "uaccess_end"
+560 /usr/lib/udev/rules.d/71-power-switch-proliant.rules:1 label="" goto="" at=-1
+  ACTION{} != "remove"
+  SUBSYSTEM{} == "input"
+  KERNEL{} == "event*"
+  SUBSYSTEMS{} == "platform"
+  KERNELS{} == "gpio_keys.6|soc:gpio_keys"
+  PROGRAM{} = "/bin/cat /proc/device-tree/model"
+  RESULT{} == "HP ProLiant m400 Server Cartridge"
+  TAG{} += "power-switch"
+561 /usr/lib/udev/rules.d/71-power-switch-proliant.rules:2 label="" goto="" at=-1
+  ACTION{} != "remove"
+  SUBSYSTEM{} == "input"
+  KERNEL{} == "event*"
+  SUBSYSTEMS{} == "platform"
+  KERNELS{} == "gpio_keys.12"
+  ATTRS{keys} == "116"
+  PROGRAM{} = "/bin/cat /proc/device-tree/model"
+  RESULT{} == "HP ProLiant m800 Server Cartridge"
+  TAG{} += "power-switch"
+562 /usr/lib/udev/rules.d/71-seat.rules:10 label="" goto="seat_end" at=585
+  ACTION{} == "remove"
+  GOTO{} = "seat_end"
+563 /usr/lib/udev/rules.d/71-seat.rules:12 label="" goto="" at=-1
+  TAG{} == "uaccess"
+  SUBSYSTEM{} != "sound"
+  TAG{} += "seat"
+564 /usr/lib/udev/rules.d/71-seat.rules:13 label="" goto="" at=-1
+  SUBSYSTEM{} == "sound"
+  KERNEL{} == "card*"
+  TAG{} += "seat"
+565 /usr/lib/udev/rules.d/71-seat.rules:14 label="" goto="" at=-1
+  SUBSYSTEM{} == "input"
+  KERNEL{} == "input*"
+  TAG{} += "seat"
+566 /usr/lib/udev/rules.d/71-seat.rules:15 label="" goto="" at=-1
+  SUBSYSTEM{} == "hidraw"
+  KERNEL{} == "hidraw*"
+  TAG{} += "seat"
+567 /usr/lib/udev/rules.d/71-seat.rules:16 label="" goto="" at=-1
+  SUBSYSTEM{} == "graphics"
+  KERNEL{} == "fb[0-9]*"
+  TAG{} += "seat"
+568 /usr/lib/udev/rules.d/71-seat.rules:19 label="" goto="" at=-1
+  SUBSYSTEM{} == "leds"
+  TAG{} += "seat"
+569 /usr/lib/udev/rules.d/71-seat.rules:20 label="" goto="" at=-1
+  SUBSYSTEM{} == "backlight"
+  TAG{} += "seat"
+570 /usr/lib/udev/rules.d/71-seat.rules:23 label="" goto="" at=-1
+  SUBSYSTEM{} == "graphics"
+  KERNEL{} == "fb[0-9]"
+  IMPORT{cmdline} = "nomodeset"
+  TAG{} += "master-of-seat"
+571 /usr/lib/udev/rules.d/71-seat.rules:27 label="" goto="" at=-1
+  SUBSYSTEM{} == "pci"
+  ENV{ID_PCI_CLASS_FROM_DATABASE} == "Display controller"
+  ENV{DRIVER} == ""
+  IMPORT{cmdline} = "nomodeset"
+  TAG{} += "seat"
+  TAG{} += "master-of-seat"
+572 /usr/lib/udev/rules.d/71-seat.rules:32 label="" goto="" at=-1
+  SUBSYSTEM{} == "graphics"
+  KERNEL{} == "fb[0-9]*"
+  ATTRS{modalias} == "?*"
+  IMPORT{builtin} = "hwdb fb:$attr{modalias}"
+573 /usr/lib/udev/rules.d/71-seat.rules:33 label="" goto="" at=-1
+  ENV{ID_TAG_MASTER_OF_SEAT} == "1"
+  TAG{} += "master-of-seat"
+574 /usr/lib/udev/rules.d/71-seat.rules:35 label="" goto="" at=-1
+  SUBSYSTEM{} == "drm"
+  KERNEL{} == "card[0-9]*"
+  TAG{} += "seat"
+  TAG{} += "master-of-seat"
+575 /usr/lib/udev/rules.d/71-seat.rules:38 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{bDeviceClass} == "00"
+  TAG{} += "seat"
+576 /usr/lib/udev/rules.d/71-seat.rules:41 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{bDeviceClass} == "09"
+  TAG{} += "seat"
+577 /usr/lib/udev/rules.d/71-seat.rules:44 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idVendor} == "2230"
+  ATTR{idProduct} == "000[13]"
+  ENV{ID_AUTOSEAT} = "1"
+578 /usr/lib/udev/rules.d/71-seat.rules:49 label="" goto="" at=-1
+  SUBSYSTEM{} == "pci"
+  ATTR{vendor} == "0x1b36"
+  ATTR{device} == "0x000a"
+  TAG{} += "seat"
+  ENV{ID_AUTOSEAT} = "1"
+579 /usr/lib/udev/rules.d/71-seat.rules:60 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idVendor} == "058f"
+  ATTR{idProduct} == "6254"
+  ATTR{%k.2/idVendor} == "17e9"
+  ATTR{%k.2/idProduct} == "401a"
+  ATTR{%k.2/product} == "mimo inc"
+  ENV{ID_AUTOSEAT} = "1"
+  ENV{ID_AVOID_LOOP} = "1"
+580 /usr/lib/udev/rules.d/71-seat.rules:65 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idVendor} == "17e9"
+  ATTR{idProduct} == "401a"
+  ATTR{product} == "mimo inc"
+  ATTR{../idVendor} == "058f"
+  ATTR{../idProduct} == "6254"
+  IMPORT{parent} = "ID_AVOID_LOOP"
+581 /usr/lib/udev/rules.d/71-seat.rules:70 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ATTR{idVendor} == "17e9"
+  ATTR{idProduct} == "401a"
+  ATTR{product} == "mimo inc"
+  ATTR{../idVendor} == "058f"
+  ATTR{../idProduct} == "6254"
+  ENV{ID_AVOID_LOOP} == ""
+  RUN{} += "/usr/bin/udevadm trigger --parent-match=%p/.."
+582 /usr/lib/udev/rules.d/71-seat.rules:75 label="" goto="" at=-1
+  TAG{} == "seat"
+  ENV{ID_PATH} == ""
+  IMPORT{builtin} = "path_id"
+583 /usr/lib/udev/rules.d/71-seat.rules:76 label="" goto="" at=-1
+  TAG{} == "seat"
+  ENV{ID_FOR_SEAT} == ""
+  ENV{ID_PATH_TAG} != ""
+  ENV{ID_FOR_SEAT} = "$env{SUBSYSTEM}-$env{ID_PATH_TAG}"
+584 /usr/lib/udev/rules.d/71-seat.rules:78 label="" goto="" at=-1
+  SUBSYSTEM{} == "input"
+  ATTR{name} == "Wiebetech LLC Wiebetech"
+  RUN{} += "/usr/bin/loginctl lock-sessions"
+585 /usr/lib/udev/rules.d/71-seat.rules:80 label="seat_end" goto="" at=-1
+  LABEL{} = "seat_end"
+586 /usr/lib/udev/rules.d/73-seat-late.rules:10 label="" goto="seat_late_end" at=591
+  ACTION{} == "remove"
+  GOTO{} = "seat_late_end"
+587 /usr/lib/udev/rules.d/73-seat-late.rules:12 label="" goto="" at=-1
+  ENV{ID_SEAT} == ""
+  ENV{ID_AUTOSEAT} == "1"
+  ENV{ID_FOR_SEAT} != ""
+  ENV{ID_SEAT} = "seat-$env{ID_FOR_SEAT}"
+588 /usr/lib/udev/rules.d/73-seat-late.rules:13 label="" goto="" at=-1
+  ENV{ID_SEAT} == ""
+  IMPORT{parent} = "ID_SEAT"
+589 /usr/lib/udev/rules.d/73-seat-late.rules:15 label="" goto="" at=-1
+  ENV{ID_SEAT} != ""
+  TAG{} += "$env{ID_SEAT}"
+590 /usr/lib/udev/rules.d/73-seat-late.rules:16 label="" goto="" at=-1
+  TAG{} == "uaccess|xaccess-*"
+  ENV{MAJOR} != ""
+  RUN{builtin} += "uaccess"
+591 /usr/lib/udev/rules.d/73-seat-late.rules:18 label="seat_late_end" goto="" at=-1
+  LABEL{} = "seat_late_end"
+592 /usr/lib/udev/rules.d/73-special-net-names.rules:3 label="" goto="" at=-1
+  ACTION{} == "add"
+  SUBSYSTEM{} == "net"
+  SUBSYSTEMS{} == "usb"
+  ATTRS{idVendor} == "413c"
+  ATTRS{idProduct} == "a102"
+  NAME{} = "idrac"
+593 /usr/lib/udev/rules.d/73-special-net-names.rules:7 label="" goto="" at=-1
+  ACTION{} == "add"
+  SUBSYSTEM{} == "net"
+  SUBSYSTEMS{} == "usb"
+  ATTRS{idVendor} == "04b3"
+  ATTRS{idProduct} == "0325"
+  NAME{} = "ibmimm"
+594 /usr/lib/udev/rules.d/73-special-net-names.rules:14 label="" goto="" at=-1
+  ACTION{} == "add"
+  SUBSYSTEM{} == "net"
+  NAME{} == ""
+  DRIVERS{} == "ibmveth"
+  PROGRAM{} = "/bin/sh -ec 'D=$${DEVPATH#*/vio/}; D=$${D%%%%/*}; D=$${D#????}; D=$${D#0}; D=$${D#0}; D=$${D#0}; D=$${D#0}; echo $${D:-0}'"
+  NAME{} = "ibmveth$result"
+595 /usr/lib/udev/rules.d/75-net-description.rules:3 label="" goto="net_end" at=604
+  ACTION{} == "remove"
+  GOTO{} = "net_end"
+596 /usr/lib/udev/rules.d/75-net-description.rules:4 label="" goto="net_end" at=604
+  SUBSYSTEM{} != "net"
+  GOTO{} = "net_end"
+597 /usr/lib/udev/rules.d/75-net-description.rules:6 label="" goto="" at=-1
+  IMPORT{builtin} = "hwdb 'net:naming:dr$env{ID_NET_DRIVER}:'"
+598 /usr/lib/udev/rules.d/75-net-description.rules:8 label="" goto="" at=-1
+  SUBSYSTEMS{} == "usb"
+  IMPORT{builtin} = "usb_id"
+  IMPORT{builtin} = "hwdb --subsystem=usb"
+599 /usr/lib/udev/rules.d/75-net-description.rules:9 label="" goto="import_net_id" at=602
+  SUBSYSTEMS{} == "usb"
+  GOTO{} = "import_net_id"
+600 /usr/lib/udev/rules.d/75-net-description.rules:11 label="" goto="" at=-1
+  SUBSYSTEMS{} == "pci"
+  ENV{ID_BUS} = "pci"
+  ENV{ID_VENDOR_ID} = "$attr{vendor}"
+  ENV{ID_MODEL_ID} = "$attr{device}"
+601 /usr/lib/udev/rules.d/75-net-description.rules:12 label="" goto="" at=-1
+  SUBSYSTEMS{} == "pci"
+  IMPORT{builtin} = "hwdb --subsystem=pci"
+602 /usr/lib/udev/rules.d/75-net-description.rules:14 label="import_net_id" goto="" at=-1
+  LABEL{} = "import_net_id"
+603 /usr/lib/udev/rules.d/75-net-description.rules:15 label="" goto="" at=-1
+  IMPORT{builtin} = "net_id"
+604 /usr/lib/udev/rules.d/75-net-description.rules:17 label="net_end" goto="" at=-1
+  LABEL{} = "net_end"
+605 /usr/lib/udev/rules.d/75-probe_mtd.rules:3 label="" goto="mtd_probe_end" at=607
+  ACTION{} != "add"
+  GOTO{} = "mtd_probe_end"
+606 /usr/lib/udev/rules.d/75-probe_mtd.rules:5 label="" goto="" at=-1
+  KERNEL{} == "mtd*ro"
+  IMPORT{program} = "mtd_probe $devnode"
+607 /usr/lib/udev/rules.d/75-probe_mtd.rules:7 label="mtd_probe_end" goto="" at=-1
+  LABEL{} = "mtd_probe_end"
+608 /usr/lib/udev/rules.d/78-graphics-card.rules:3 label="" goto="graphics_end" at=625
+  ACTION{} != "add"
+  GOTO{} = "graphics_end"
+609 /usr/lib/udev/rules.d/78-graphics-card.rules:8 label="" goto="drm_end" at=616
+  SUBSYSTEM{} != "drm"
+  GOTO{} = "drm_end"
+610 /usr/lib/udev/rules.d/78-graphics-card.rules:9 label="" goto="drm_end" at=616
+  KERNEL{} != "card[0-9]*"
+  GOTO{} = "drm_end"
+611 /usr/lib/udev/rules.d/78-graphics-card.rules:10 label="" goto="drm_end" at=616
+  ENV{DEVTYPE} != "drm_minor"
+  GOTO{} = "drm_end"
+612 /usr/lib/udev/rules.d/78-graphics-card.rules:12 label="" goto="" at=-1
+  DRIVERS{} == "i915"
+  ENV{PRIMARY_DEVICE_FOR_DISPLAY} = "1"
+613 /usr/lib/udev/rules.d/78-graphics-card.rules:13 label="" goto="" at=-1
+  DRIVERS{} == "radeon"
+  ENV{PRIMARY_DEVICE_FOR_DISPLAY} = "1"
+614 /usr/lib/udev/rules.d/78-graphics-card.rules:14 label="" goto="" at=-1
+  DRIVERS{} == "nouveau"
+  ENV{PRIMARY_DEVICE_FOR_DISPLAY} = "1"
+615 /usr/lib/udev/rules.d/78-graphics-card.rules:15 label="" goto="" at=-1
+  DRIVERS{} == "vmwgfx"
+  ENV{PRIMARY_DEVICE_FOR_DISPLAY} = "1"
+616 /usr/lib/udev/rules.d/78-graphics-card.rules:17 label="drm_end" goto="" at=-1
+  LABEL{} = "drm_end"
+617 /usr/lib/udev/rules.d/78-graphics-card.rules:19 label="" goto="graphics_end" at=625
+  SUBSYSTEM{} != "graphics"
+  GOTO{} = "graphics_end"
+618 /usr/lib/udev/rules.d/78-graphics-card.rules:21 label="" goto="graphics_end" at=625
+  DRIVERS{} == "i915"
+  GOTO{} = "graphics_end"
+619 /usr/lib/udev/rules.d/78-graphics-card.rules:22 label="" goto="graphics_end" at=625
+  DRIVERS{} == "radeon"
+  GOTO{} = "graphics_end"
+620 /usr/lib/udev/rules.d/78-graphics-card.rules:23 label="" goto="graphics_end" at=625
+  DRIVERS{} == "nouveau"
+  GOTO{} = "graphics_end"
+621 /usr/lib/udev/rules.d/78-graphics-card.rules:24 label="" goto="graphics_end" at=625
+  DRIVERS{} == "efifb"
+  GOTO{} = "graphics_end"
+622 /usr/lib/udev/rules.d/78-graphics-card.rules:25 label="" goto="graphics_end" at=625
+  DRIVERS{} == "efi-framebuffer"
+  GOTO{} = "graphics_end"
+623 /usr/lib/udev/rules.d/78-graphics-card.rules:26 label="" goto="graphics_end" at=625
+  DRIVERS{} == "vesa-framebuffer"
+  GOTO{} = "graphics_end"
+624 /usr/lib/udev/rules.d/78-graphics-card.rules:28 label="" goto="" at=-1
+  KERNEL{} == "fb[0-9]*"
+  ENV{PRIMARY_DEVICE_FOR_DISPLAY} = "1"
+625 /usr/lib/udev/rules.d/78-graphics-card.rules:30 label="graphics_end" goto="" at=-1
+  LABEL{} = "graphics_end"
+626 /usr/lib/udev/rules.d/78-sound-card.rules:3 label="" goto="sound_end" at=656
+  SUBSYSTEM{} != "sound"
+  GOTO{} = "sound_end"
+627 /usr/lib/udev/rules.d/78-sound-card.rules:5 label="" goto="" at=-1
+  ACTION{} == "add|change"
+  KERNEL{} == "controlC*"
+  ATTR{../uevent} = "change"
+628 /usr/lib/udev/rules.d/78-sound-card.rules:6 label="" goto="sound_end" at=656
+  ACTION{} != "change"
+  GOTO{} = "sound_end"
+629 /usr/lib/udev/rules.d/78-sound-card.rules:36 label="" goto="sound_end" at=656
+  KERNEL{} != "card*"
+  GOTO{} = "sound_end"
+630 /usr/lib/udev/rules.d/78-sound-card.rules:38 label="" goto="" at=-1
+  ENV{SOUND_INITIALIZED} = "1"
+631 /usr/lib/udev/rules.d/78-sound-card.rules:40 label="" goto="" at=-1
+  IMPORT{builtin} = "hwdb"
+632 /usr/lib/udev/rules.d/78-sound-card.rules:41 label="" goto="" at=-1
+  SUBSYSTEMS{} == "usb"
+  IMPORT{builtin} = "usb_id"
+633 /usr/lib/udev/rules.d/78-sound-card.rules:42 label="" goto="skip_pci" at=639
+  SUBSYSTEMS{} == "usb"
+  GOTO{} = "skip_pci"
+634 /usr/lib/udev/rules.d/78-sound-card.rules:44 label="" goto="" at=-1
+  SUBSYSTEMS{} == "firewire"
+  ATTRS{guid} == "?*"
+  ENV{ID_BUS} = "firewire"
+  ENV{ID_SERIAL} = "$attr{guid}"
+  ENV{ID_SERIAL_SHORT} = "$attr{guid}"
+  ENV{ID_VENDOR_ID} = "$attr{vendor}"
+  ENV{ID_MODEL_ID} = "$attr{model}"
+  ENV{ID_VENDOR} = "$attr{vendor_name}"
+  ENV{ID_MODEL} = "$attr{model_name}"
+635 /usr/lib/udev/rules.d/78-sound-card.rules:48 label="" goto="skip_pci" at=639
+  SUBSYSTEMS{} == "firewire"
+  GOTO{} = "skip_pci"
+636 /usr/lib/udev/rules.d/78-sound-card.rules:50 label="" goto="" at=-1
+  SUBSYSTEMS{} == "pci"
+  ENV{ID_BUS} = "pci"
+  ENV{ID_VENDOR_ID} = "$attr{vendor}"
+  ENV{ID_MODEL_ID} = "$attr{device}"
+637 /usr/lib/udev/rules.d/78-sound-card.rules:51 label="" goto="skip_pci" at=639
+  SUBSYSTEMS{} == "pci"
+  GOTO{} = "skip_pci"
+638 /usr/lib/udev/rules.d/78-sound-card.rules:56 label="" goto="sound_end" at=656
+  SUBSYSTEMS{} == "platform"
+  ENV{SOUND_FORM_FACTOR} = "internal"
+  GOTO{} = "sound_end"
+639 /usr/lib/udev/rules.d/78-sound-card.rules:58 label="skip_pci" goto="" at=-1
+  LABEL{} = "skip_pci"
+640 /usr/lib/udev/rules.d/78-sound-card.rules:62 label="" goto="" at=-1
+  ENV{ID_SERIAL} == "?*"
+  ENV{ID_USB_INTERFACE_NUM} == "?*"
+  ENV{ID_ID} = "$env{ID_BUS}-$env{ID_SERIAL}-$env{ID_USB_INTERFACE_NUM}"
+641 /usr/lib/udev/rules.d/78-sound-card.rules:63 label="" goto="" at=-1
+  ENV{ID_SERIAL} == "?*"
+  ENV{ID_USB_INTERFACE_NUM} == ""
+  ENV{ID_ID} = "$env{ID_BUS}-$env{ID_SERIAL}"
+642 /usr/lib/udev/rules.d/78-sound-card.rules:65 label="" goto="" at=-1
+  IMPORT{builtin} = "path_id"
+643 /usr/lib/udev/rules.d/78-sound-card.rules:72 label="" goto="sound_end" at=656
+  ATTR{pcmC%nD0p/pcm_class} == "modem"
+  ENV{SOUND_CLASS} = "modem"
+  GOTO{} = "sound_end"
+644 /usr/lib/udev/rules.d/78-sound-card.rules:75 label="" goto="sound_end" at=656
+  SUBSYSTEMS{} == "pci"
+  DEVPATH{} == "*/0000:00:??.?/sound/*"
+  ENV{SOUND_FORM_FACTOR} = "internal"
+  GOTO{} = "sound_end"
+645 /usr/lib/udev/rules.d/78-sound-card.rules:78 label="" goto="sound_end" at=656
+  SUBSYSTEMS{} == "usb"
+  ENV{ID_USB_INTERFACES} == "*:0e????:*"
+  ENV{SOUND_FORM_FACTOR} = "webcam"
+  GOTO{} = "sound_end"
+646 /usr/lib/udev/rules.d/78-sound-card.rules:81 label="" goto="sound_end" at=656
+  ENV{ID_MODEL} == "*[Ss]peaker*"
+  ENV{SOUND_FORM_FACTOR} = "speaker"
+  GOTO{} = "sound_end"
+647 /usr/lib/udev/rules.d/78-sound-card.rules:82 label="" goto="sound_end" at=656
+  ENV{ID_MODEL_FROM_DATABASE} == "*[Ss]peaker*"
+  ENV{SOUND_FORM_FACTOR} = "speaker"
+  GOTO{} = "sound_end"
+648 /usr/lib/udev/rules.d/78-sound-card.rules:84 label="" goto="sound_end" at=656
+  ENV{ID_MODEL} == "*[Hh]eadphone*"
+  ENV{SOUND_FORM_FACTOR} = "headphone"
+  GOTO{} = "sound_end"
+649 /usr/lib/udev/rules.d/78-sound-card.rules:85 label="" goto="sound_end" at=656
+  ENV{ID_MODEL_FROM_DATABASE} == "*[Hh]eadphone*"
+  ENV{SOUND_FORM_FACTOR} = "headphone"
+  GOTO{} = "sound_end"
+650 /usr/lib/udev/rules.d/78-sound-card.rules:87 label="" goto="sound_end" at=656
+  ENV{ID_MODEL} == "*[Hh]eadset*"
+  ENV{SOUND_FORM_FACTOR} = "headset"
+  GOTO{} = "sound_end"
+651 /usr/lib/udev/rules.d/78-sound-card.rules:88 label="" goto="sound_end" at=656
+  ENV{ID_MODEL_FROM_DATABASE} == "*[Hh]eadset*"
+  ENV{SOUND_FORM_FACTOR} = "headset"
+  GOTO{} = "sound_end"
+652 /usr/lib/udev/rules.d/78-sound-card.rules:90 label="" goto="sound_end" at=656
+  ENV{ID_MODEL} == "*[Hh]andset*"
+  ENV{SOUND_FORM_FACTOR} = "handset"
+  GOTO{} = "sound_end"
+653 /usr/lib/udev/rules.d/78-sound-card.rules:91 label="" goto="sound_end" at=656
+  ENV{ID_MODEL_FROM_DATABASE} == "*[Hh]andset*"
+  ENV{SOUND_FORM_FACTOR} = "handset"
+  GOTO{} = "sound_end"
+654 /usr/lib/udev/rules.d/78-sound-card.rules:93 label="" goto="sound_end" at=656
+  ENV{ID_MODEL} == "*[Mm]icrophone*"
+  ENV{SOUND_FORM_FACTOR} = "microphone"
+  GOTO{} = "sound_end"
+655 /usr/lib/udev/rules.d/78-sound-card.rules:94 label="" goto="sound_end" at=656
+  ENV{ID_MODEL_FROM_DATABASE} == "*[Mm]icrophone*"
+  ENV{SOUND_FORM_FACTOR} = "microphone"
+  GOTO{} = "sound_end"
+656 /usr/lib/udev/rules.d/78-sound-card.rules:96 label="sound_end" goto="" at=-1
+  LABEL{} = "sound_end"
+657 /usr/lib/udev/rules.d/80-debian-compat.rules:4 label="" goto="" at=-1
+  SUBSYSTEM{} == "scsi"
+  ENV{DEVTYPE} == "scsi_device"
+  TEST{} != "[module/sg]"
+  RUN{builtin} += "kmod load sg"
+658 /usr/lib/udev/rules.d/80-debian-compat.rules:7 label="" goto="" at=-1
+  KERNEL{} == "mISDNtimer"
+  GROUP{} = "dialout"
+659 /usr/lib/udev/rules.d/80-debian-compat.rules:8 label="" goto="" at=-1
+  KERNEL{} == "mwave"
+  GROUP{} = "dialout"
+660 /usr/lib/udev/rules.d/80-debian-compat.rules:9 label="" goto="" at=-1
+  KERNEL{} == "nvram"
+  GROUP{} = "kmem"
+  MODE{} = "0640"
+661 /usr/lib/udev/rules.d/80-debian-compat.rules:10 label="" goto="" at=-1
+  KERNEL{} == "pktcdvd"
+  GROUP{} = "cdrom"
+  MODE{} = "0644"
+662 /usr/lib/udev/rules.d/80-debian-compat.rules:11 label="" goto="" at=-1
+  KERNEL{} == "lirc[0-9]*"
+  GROUP{} = "video"
+663 /usr/lib/udev/rules.d/80-debian-compat.rules:12 label="" goto="" at=-1
+  KERNEL{} == "legousbtower*"
+  MODE{} = "0666"
+664 /usr/lib/udev/rules.d/80-debian-compat.rules:13 label="" goto="" at=-1
+  KERNEL{} == "sonypi"
+  MODE{} = "0666"
+665 /usr/lib/udev/rules.d/80-debian-compat.rules:14 label="" goto="" at=-1
+  KERNEL{} == "mmtimer"
+  MODE{} = "0644"
+666 /usr/lib/udev/rules.d/80-debian-compat.rules:15 label="" goto="" at=-1
+  KERNEL{} == "sgi_*"
+  MODE{} = "0666"
+667 /usr/lib/udev/rules.d/80-debian-compat.rules:16 label="" goto="" at=-1
+  KERNEL{} == "z90crypt"
+  MODE{} = "0666"
+668 /usr/lib/udev/rules.d/80-drivers.rules:3 label="" goto="drivers_end" at=676
+  ACTION{} != "add"
+  GOTO{} = "drivers_end"
+669 /usr/lib/udev/rules.d/80-drivers.rules:5 label="" goto="" at=-1
+  ENV{MODALIAS} == "?*"
+  RUN{builtin} += "kmod load"
+670 /usr/lib/udev/rules.d/80-drivers.rules:6 label="" goto="" at=-1
+  SUBSYSTEM{} == "tifm"
+  ENV{TIFM_CARD_TYPE} == "SD"
+  RUN{builtin} += "kmod load tifm_sd"
+671 /usr/lib/udev/rules.d/80-drivers.rules:7 label="" goto="" at=-1
+  SUBSYSTEM{} == "tifm"
+  ENV{TIFM_CARD_TYPE} == "MS"
+  RUN{builtin} += "kmod load tifm_ms"
+672 /usr/lib/udev/rules.d/80-drivers.rules:8 label="" goto="" at=-1
+  SUBSYSTEM{} == "memstick"
+  RUN{builtin} += "kmod load ms_block mspro_block"
+673 /usr/lib/udev/rules.d/80-drivers.rules:9 label="" goto="" at=-1
+  SUBSYSTEM{} == "i2o"
+  RUN{builtin} += "kmod load i2o_block"
+674 /usr/lib/udev/rules.d/80-drivers.rules:10 label="" goto="" at=-1
+  SUBSYSTEM{} == "module"
+  KERNEL{} == "parport_pc"
+  RUN{builtin} += "kmod load ppdev"
+675 /usr/lib/udev/rules.d/80-drivers.rules:11 label="" goto="" at=-1
+  KERNEL{} == "mtd*ro"
+  ENV{MTD_FTL} == "smartmedia"
+  RUN{builtin} += "kmod load sm_ftl"
+676 /usr/lib/udev/rules.d/80-drivers.rules:13 label="drivers_end" goto="" at=-1
+  LABEL{} = "drivers_end"
+677 /usr/lib/udev/rules.d/80-libinput-device-groups.rules:1 label="" goto="libinput_device_group_end" at=680
+  ACTION{} == "remove"
+  GOTO{} = "libinput_device_group_end"
+678 /usr/lib/udev/rules.d/80-libinput-device-groups.rules:2 label="" goto="libinput_device_group_end" at=680
+  KERNEL{} != "event[0-9]*"
+  GOTO{} = "libinput_device_group_end"
+679 /usr/lib/udev/rules.d/80-libinput-device-groups.rules:4 label="" goto="" at=-1
+  ATTRS{phys} == "?*"
+  IMPORT{program} = "/usr/lib/udev/libinput-device-group %S%p"
+680 /usr/lib/udev/rules.d/80-libinput-device-groups.rules:6 label="libinput_device_group_end" goto="" at=-1
+  LABEL{} = "libinput_device_group_end"
+681 /usr/lib/udev/rules.d/80-net-setup-link.rules:3 label="" goto="net_setup_link_end" at=686
+  SUBSYSTEM{} != "net"
+  GOTO{} = "net_setup_link_end"
+682 /usr/lib/udev/rules.d/80-net-setup-link.rules:5 label="" goto="" at=-1
+  IMPORT{builtin} = "path_id"
+683 /usr/lib/udev/rules.d/80-net-setup-link.rules:7 label="" goto="net_setup_link_end" at=686
+  ACTION{} == "remove"
+  GOTO{} = "net_setup_link_end"
+684 /usr/lib/udev/rules.d/80-net-setup-link.rules:9 label="" goto="" at=-1
+  IMPORT{builtin} = "net_setup_link"
+685 /usr/lib/udev/rules.d/80-net-setup-link.rules:11 label="" goto="" at=-1
+  NAME{} == ""
+  ENV{ID_NET_NAME} != ""
+  NAME{} = "$env{ID_NET_NAME}"
+686 /usr/lib/udev/rules.d/80-net-setup-link.rules:13 label="net_setup_link_end" goto="" at=-1
+  LABEL{} = "net_setup_link_end"
+687 /usr/lib/udev/rules.d/81-net-bridge.rules:3 label="" goto="net_bridge_end" at=690
+  ACTION{} == "remove"
+  GOTO{} = "net_bridge_end"
+688 /usr/lib/udev/rules.d/81-net-bridge.rules:4 label="" goto="net_bridge_end" at=690
+  SUBSYSTEM{} != "net"
+  GOTO{} = "net_bridge_end"
+689 /usr/lib/udev/rules.d/81-net-bridge.rules:11 label="" goto="" at=-1
+  ENV{ID_NET_DRIVER} == "am65-cpsw-nuss"
+  SUBSYSTEMS{} == "platform"
+  DRIVERS{} == "am65-cpsw-nuss"
+  PROGRAM{} = "/usr/sbin/devlink dev param show platform/%b name switch_mode"
+  RESULT{} == "*cmode runtime value true*"
+  ENV{ID_NET_BRING_UP_BEFORE_JOINING_BRIDGE} = "1"
+690 /usr/lib/udev/rules.d/81-net-bridge.rules:16 label="net_bridge_end" goto="" at=-1
+  LABEL{} = "net_bridge_end"
+691 /usr/lib/udev/rules.d/81-net-dhcp.rules:3 label="" goto="net_dhcp_end" at=694
+  ACTION{} == "remove"
+  GOTO{} = "net_dhcp_end"
+692 /usr/lib/udev/rules.d/81-net-dhcp.rules:4 label="" goto="net_dhcp_end" at=694
+  SUBSYSTEM{} != "net"
+  GOTO{} = "net_dhcp_end"
+693 /usr/lib/udev/rules.d/81-net-dhcp.rules:12 label="" goto="" at=-1
+  ENV{ID_NET_DRIVER} == "qeth_l3"
+  ENV{ID_NET_DHCP_BROADCAST} = "1"
+694 /usr/lib/udev/rules.d/81-net-dhcp.rules:14 label="net_dhcp_end" goto="" at=-1
+  LABEL{} = "net_dhcp_end"
+695 /usr/lib/udev/rules.d/82-net-auto-link-local.rules:3 label="" goto="net_link_local_end" at=698
+  ACTION{} == "remove"
+  GOTO{} = "net_link_local_end"
+696 /usr/lib/udev/rules.d/82-net-auto-link-local.rules:4 label="" goto="net_link_local_end" at=698
+  SUBSYSTEM{} != "net"
+  GOTO{} = "net_link_local_end"
+697 /usr/lib/udev/rules.d/82-net-auto-link-local.rules:13 label="" goto="" at=-1
+  DRIVERS{} == "thunderbolt-net"
+  ENV{ID_NET_AUTO_LINK_LOCAL_ONLY} = "1"
+698 /usr/lib/udev/rules.d/82-net-auto-link-local.rules:15 label="net_link_local_end" goto="" at=-1
+  LABEL{} = "net_link_local_end"
+699 /usr/lib/udev/rules.d/90-image-dissect.rules:10 label="" goto="image_dissect_end" at=724
+  ACTION{} == "remove"
+  GOTO{} = "image_dissect_end"
+700 /usr/lib/udev/rules.d/90-image-dissect.rules:11 label="" goto="image_dissect_end" at=724
+  SUBSYSTEM{} != "block"
+  GOTO{} = "image_dissect_end"
+701 /usr/lib/udev/rules.d/90-image-dissect.rules:19 label="" goto="gpt_auto_root_end" at=707
+  ENV{ID_PART_GPT_AUTO_ROOT} != "1"
+  GOTO{} = "gpt_auto_root_end"
+702 /usr/lib/udev/rules.d/90-image-dissect.rules:20 label="" goto="" at=-1
+  IMPORT{builtin} = "factory_reset status"
+703 /usr/lib/udev/rules.d/90-image-dissect.rules:21 label="" goto="" at=-1
+  ENV{ID_FS_TYPE} != "crypto_LUKS"
+  ENV{ID_FACTORY_RESET} != "on"
+  SYMLINK{} += "gpt-auto-root"
+704 /usr/lib/udev/rules.d/90-image-dissect.rules:22 label="" goto="" at=-1
+  ENV{ID_FS_TYPE} != "crypto_LUKS"
+  ENV{ID_FACTORY_RESET} == "on|complete"
+  SYMLINK{} += "gpt-auto-root-ignore-factory-reset"
+705 /usr/lib/udev/rules.d/90-image-dissect.rules:23 label="" goto="" at=-1
+  ENV{ID_FS_TYPE} == "crypto_LUKS"
+  ENV{ID_FACTORY_RESET} != "on"
+  SYMLINK{} += "gpt-auto-root-luks"
+706 /usr/lib/udev/rules.d/90-image-dissect.rules:24 label="" goto="" at=-1
+  ENV{ID_FS_TYPE} == "crypto_LUKS"
+  ENV{ID_FACTORY_RESET} == "on|complete"
+  SYMLINK{} += "gpt-auto-root-luks-ignore-factory-reset"
+707 /usr/lib/udev/rules.d/90-image-dissect.rules:25 label="gpt_auto_root_end" goto="" at=-1
+  LABEL{} = "gpt_auto_root_end"
+708 /usr/lib/udev/rules.d/90-image-dissect.rules:30 label="" goto="" at=-1
+  ENV{DM_UUID} == "CRYPT-*"
+  ENV{DM_NAME} == "root"
+  IMPORT{builtin} = "factory_reset status"
+  SYMLINK{} += "gpt-auto-root"
+709 /usr/lib/udev/rules.d/90-image-dissect.rules:31 label="" goto="" at=-1
+  ENV{DM_UUID} == "CRYPT-*"
+  ENV{DM_NAME} == "root"
+  ENV{ID_FACTORY_RESET} == "on|complete"
+  SYMLINK{} += "gpt-auto-root-ignore-factory-reset"
+710 /usr/lib/udev/rules.d/90-image-dissect.rules:34 label="" goto="" at=-1
+  ENV{DEVTYPE} == "disk"
+  ENV{ID_PART_GPT_AUTO_ROOT_DISK} == "1"
+  IMPORT{builtin} = "dissect_image probe"
+711 /usr/lib/udev/rules.d/90-image-dissect.rules:35 label="" goto="" at=-1
+  ENV{DEVTYPE} == "disk"
+  ENV{ID_PART_GPT_AUTO_ROOT_DISK} == "1"
+  ENV{ID_FACTORY_RESET} == ""
+  IMPORT{builtin} = "factory_reset status"
+712 /usr/lib/udev/rules.d/90-image-dissect.rules:39 label="" goto="" at=-1
+  ENV{DEVTYPE} == "partition"
+  ENV{ID_DISSECT_IMAGE} != ""
+  IMPORT{builtin} = "dissect_image copy"
+713 /usr/lib/udev/rules.d/90-image-dissect.rules:42 label="" goto="dissect_partition_symlinks_end" at=721
+  ENV{DEVTYPE} != "partition"
+  GOTO{} = "dissect_partition_symlinks_end"
+714 /usr/lib/udev/rules.d/90-image-dissect.rules:43 label="" goto="dissect_partition_symlinks_end" at=721
+  ENV{ID_DISSECT_PART_DESIGNATOR} == ""
+  GOTO{} = "dissect_partition_symlinks_end"
+715 /usr/lib/udev/rules.d/90-image-dissect.rules:44 label="" goto="" at=-1
+  ENV{ID_FS_TYPE} != "crypto_LUKS"
+  ENV{ID_DISSECT_PART_HAS_VERITY} != "1"
+  ENV{ID_FACTORY_RESET} != "on"
+  SYMLINK{} += "disk/by-designator/$env{ID_DISSECT_PART_DESIGNATOR}"
+716 /usr/lib/udev/rules.d/90-image-dissect.rules:45 label="" goto="" at=-1
+  ENV{ID_FS_TYPE} != "crypto_LUKS"
+  ENV{ID_DISSECT_PART_HAS_VERITY} != "1"
+  ENV{ID_FACTORY_RESET} == "on|complete"
+  SYMLINK{} += "disk/by-designator/$env{ID_DISSECT_PART_DESIGNATOR}-ignore-factory-reset"
+717 /usr/lib/udev/rules.d/90-image-dissect.rules:46 label="" goto="" at=-1
+  ENV{ID_FS_TYPE} == "crypto_LUKS"
+  ENV{ID_FACTORY_RESET} != "on"
+  SYMLINK{} += "disk/by-designator/$env{ID_DISSECT_PART_DESIGNATOR}-luks"
+718 /usr/lib/udev/rules.d/90-image-dissect.rules:47 label="" goto="" at=-1
+  ENV{ID_FS_TYPE} == "crypto_LUKS"
+  ENV{ID_FACTORY_RESET} == "on|complete"
+  SYMLINK{} += "disk/by-designator/$env{ID_DISSECT_PART_DESIGNATOR}-luks-ignore-factory-reset"
+719 /usr/lib/udev/rules.d/90-image-dissect.rules:48 label="" goto="" at=-1
+  ENV{ID_FS_TYPE} != "crypto_LUKS"
+  ENV{ID_DISSECT_PART_HAS_VERITY} == "1"
+  ENV{ID_FACTORY_RESET} != "on"
+  SYMLINK{} += "disk/by-designator/$env{ID_DISSECT_PART_DESIGNATOR}-verity-data"
+720 /usr/lib/udev/rules.d/90-image-dissect.rules:49 label="" goto="" at=-1
+  ENV{ID_FS_TYPE} != "crypto_LUKS"
+  ENV{ID_DISSECT_PART_HAS_VERITY} == "1"
+  ENV{ID_FACTORY_RESET} == "on|complete"
+  SYMLINK{} += "disk/by-designator/$env{ID_DISSECT_PART_DESIGNATOR}-verity-data-ignore-factory-reset"
+721 /usr/lib/udev/rules.d/90-image-dissect.rules:50 label="dissect_partition_symlinks_end" goto="" at=-1
+  LABEL{} = "dissect_partition_symlinks_end"
+722 /usr/lib/udev/rules.d/90-image-dissect.rules:53 label="" goto="" at=-1
+  ENV{DM_UUID} == "CRYPT-*"
+  ENV{DM_NAME} == "root|usr|home|srv|swap|tmp|var"
+  IMPORT{builtin} = "factory_reset status"
+  SYMLINK{} += "disk/by-designator/$env{DM_NAME}"
+723 /usr/lib/udev/rules.d/90-image-dissect.rules:54 label="" goto="" at=-1
+  ENV{DM_UUID} == "CRYPT-*"
+  ENV{DM_NAME} == "root|usr|home|srv|swap|tmp|var"
+  ENV{ID_FACTORY_RESET} == "on|complete"
+  SYMLINK{} += "disk/by-designator/$env{DM_NAME}-ignore-factory-reset"
+724 /usr/lib/udev/rules.d/90-image-dissect.rules:56 label="image_dissect_end" goto="" at=-1
+  LABEL{} = "image_dissect_end"
+725 /usr/lib/udev/rules.d/90-iocost.rules:10 label="" goto="iocost_end" at=733
+  SUBSYSTEM{} != "block"
+  GOTO{} = "iocost_end"
+726 /usr/lib/udev/rules.d/90-iocost.rules:11 label="" goto="iocost_end" at=733
+  ENV{DEVTYPE} != "disk"
+  GOTO{} = "iocost_end"
+727 /usr/lib/udev/rules.d/90-iocost.rules:12 label="" goto="iocost_end" at=733
+  ACTION{} == "remove"
+  GOTO{} = "iocost_end"
+728 /usr/lib/udev/rules.d/90-iocost.rules:14 label="" goto="" at=-1
+  ENV{.MODEL} = ""
+729 /usr/lib/udev/rules.d/90-iocost.rules:15 label="" goto="" at=-1
+  ENV{ID_MODEL} != ""
+  ENV{.MODEL} = "$env{ID_MODEL}"
+730 /usr/lib/udev/rules.d/90-iocost.rules:16 label="" goto="" at=-1
+  ENV{ID_MODEL_FROM_DATABASE} != ""
+  ENV{.MODEL} = "$env{ID_MODEL_FROM_DATABASE}"
+731 /usr/lib/udev/rules.d/90-iocost.rules:18 label="" goto="" at=-1
+  ENV{.MODEL} != ""
+  IMPORT{builtin} = "hwdb 'block::name:$env{.MODEL}:fwrev:$env{ID_REVISION}:'"
+732 /usr/lib/udev/rules.d/90-iocost.rules:20 label="" goto="" at=-1
+  ENV{IOCOST_SOLUTIONS} != ""
+  RUN{} += "iocost apply $env{DEVNAME}"
+733 /usr/lib/udev/rules.d/90-iocost.rules:22 label="iocost_end" goto="" at=-1
+  LABEL{} = "iocost_end"
+734 /usr/lib/udev/rules.d/90-libinput-fuzz-override.rules:6 label="" goto="libinput_fuzz_override_end" at=738
+  ACTION{} == "remove"
+  GOTO{} = "libinput_fuzz_override_end"
+735 /usr/lib/udev/rules.d/90-libinput-fuzz-override.rules:7 label="" goto="libinput_fuzz_override_end" at=738
+  KERNEL{} != "event*"
+  GOTO{} = "libinput_fuzz_override_end"
+736 /usr/lib/udev/rules.d/90-libinput-fuzz-override.rules:16 label="" goto="libinput_fuzz_override_end" at=738
+  ATTRS{capabilities/abs} != "0"
+  ENV{ID_INPUT_TOUCHPAD} == "1"
+  IMPORT{program} = "/usr/lib/udev/libinput-fuzz-extract %S%p"
+  RUN{program} += "/usr/lib/udev/libinput-fuzz-to-zero %S%p"
+  GOTO{} = "libinput_fuzz_override_end"
+737 /usr/lib/udev/rules.d/90-libinput-fuzz-override.rules:21 label="" goto="libinput_fuzz_override_end" at=738
+  ATTRS{capabilities/abs} != "0"
+  ENV{ID_INPUT_TOUCHSCREEN} == "1"
+  IMPORT{program} = "/usr/lib/udev/libinput-fuzz-extract %S%p"
+  RUN{program} += "/usr/lib/udev/libinput-fuzz-to-zero %S%p"
+  GOTO{} = "libinput_fuzz_override_end"
+738 /usr/lib/udev/rules.d/90-libinput-fuzz-override.rules:27 label="libinput_fuzz_override_end" goto="" at=-1
+  LABEL{} = "libinput_fuzz_override_end"
+739 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:18 label="" goto="pipewire_end" at=838
+  SUBSYSTEM{} != "sound"
+  GOTO{} = "pipewire_end"
+740 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:19 label="" goto="pipewire_end" at=838
+  ACTION{} != "change"
+  GOTO{} = "pipewire_end"
+741 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:20 label="" goto="pipewire_end" at=838
+  KERNEL{} != "card*"
+  GOTO{} = "pipewire_end"
+742 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:21 label="" goto="pipewire_check_usb" at=777
+  SUBSYSTEMS{} == "usb"
+  GOTO{} = "pipewire_check_usb"
+743 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:22 label="" goto="pipewire_firewire_quirk" at=836
+  SUBSYSTEMS{} == "firewire"
+  GOTO{} = "pipewire_firewire_quirk"
+744 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:23 label="" goto="pipewire_check_pci" at=832
+  SUBSYSTEMS{} == "pci"
+  GOTO{} = "pipewire_check_pci"
+745 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:25 label="" goto="" at=-1
+  SUBSYSTEMS{} == "platform"
+  DRIVERS{} == "thinkpad_acpi"
+  ENV{ACP_IGNORE} = "1"
+746 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:30 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1025"
+  ATTRS{subsystem_device} == "0x015b"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+747 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:32 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1025"
+  ATTRS{subsystem_device} == "0x022a"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+748 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:34 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1025"
+  ATTRS{subsystem_device} == "0x028c"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+749 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:36 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1025"
+  ATTRS{subsystem_device} == "0x029b"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+750 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:38 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1025"
+  ATTRS{subsystem_device} == "0x0349"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+751 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:40 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1028"
+  ATTRS{subsystem_device} == "0x01b5"
+  ENV{ACP_PROFILE_SET} = "force-speaker.conf"
+752 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:42 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1028"
+  ATTRS{subsystem_device} == "0x01bd"
+  ENV{ACP_PROFILE_SET} = "force-speaker.conf"
+753 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:44 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1028"
+  ATTRS{subsystem_device} == "0x01c2"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+754 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:46 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1028"
+  ATTRS{subsystem_device} == "0x01cc"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+755 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:48 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1028"
+  ATTRS{subsystem_device} == "0x01d4"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+756 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:50 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1028"
+  ATTRS{subsystem_device} == "0x01d6"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+757 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:52 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1028"
+  ATTRS{subsystem_device} == "0x022f"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+758 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:54 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1028"
+  ATTRS{subsystem_device} == "0x02f4"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+759 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:56 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1028"
+  ATTRS{subsystem_device} == "0x0468"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+760 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:58 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1028"
+  ATTRS{subsystem_device} == "0x046e"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+761 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:60 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1028"
+  ATTRS{subsystem_device} == "0x050e"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+762 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:62 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1028"
+  ATTRS{subsystem_device} == "0x0553"
+  ENV{ACP_PROFILE_SET} = "force-speaker.conf"
+763 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:64 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1028"
+  ATTRS{subsystem_device} == "0x0555"
+  ENV{ACP_PROFILE_SET} = "force-speaker.conf"
+764 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:66 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1028"
+  ATTRS{subsystem_device} == "0x0556"
+  ENV{ACP_PROFILE_SET} = "force-speaker.conf"
+765 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:68 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1028"
+  ATTRS{subsystem_device} == "0x0558"
+  ENV{ACP_PROFILE_SET} = "force-speaker.conf"
+766 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:70 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1028"
+  ATTRS{subsystem_device} == "0x0579"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+767 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:72 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1043"
+  ATTRS{subsystem_device} == "0x831a"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+768 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:74 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1043"
+  ATTRS{subsystem_device} == "0x83ce"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+769 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:76 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x104d"
+  ATTRS{subsystem_device} == "0x9033"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+770 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:78 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x104d"
+  ATTRS{subsystem_device} == "0x9064"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+771 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:80 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x10cf"
+  ATTRS{subsystem_device} == "0x1397"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+772 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:82 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x10cf"
+  ATTRS{subsystem_device} == "0x1531"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+773 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:84 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1179"
+  ATTRS{subsystem_device} == "0xff00"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+774 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:86 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x1462"
+  ATTRS{subsystem_device} == "0x1053"
+  ENV{ACP_PROFILE_SET} = "force-speaker-and-int-mic.conf"
+775 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:88 label="" goto="" at=-1
+  ATTRS{subsystem_vendor} == "0x17aa"
+  ATTRS{subsystem_device} == "0x384e"
+  ENV{ACP_PROFILE_SET} = "force-speaker.conf"
+776 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:90 label="" goto="pipewire_end" at=838
+  GOTO{} = "pipewire_end"
+777 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:92 label="pipewire_check_usb" goto="" at=-1
+  LABEL{} = "pipewire_check_usb"
+778 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:93 label="" goto="" at=-1
+  ATTRS{idVendor} == "17cc"
+  ATTRS{idProduct} == "1978"
+  ENV{ACP_PROFILE_SET} = "native-instruments-audio8dj.conf"
+779 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:94 label="" goto="" at=-1
+  ATTRS{idVendor} == "17cc"
+  ATTRS{idProduct} == "0839"
+  ENV{ACP_PROFILE_SET} = "native-instruments-audio4dj.conf"
+780 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:95 label="" goto="" at=-1
+  ATTRS{idVendor} == "17cc"
+  ATTRS{idProduct} == "baff"
+  ENV{ACP_PROFILE_SET} = "native-instruments-traktorkontrol-s4.conf"
+781 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:96 label="" goto="" at=-1
+  ATTRS{idVendor} == "17cc"
+  ATTRS{idProduct} == "4711"
+  ENV{ACP_PROFILE_SET} = "native-instruments-korecontroller.conf"
+782 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:99 label="" goto="" at=-1
+  ATTRS{idVendor} == "17cc"
+  ATTRS{idProduct} == "041c"
+  ENV{ACP_PROFILE_SET} = "native-instruments-traktor-audio2.conf"
+783 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:100 label="" goto="" at=-1
+  ATTRS{idVendor} == "17cc"
+  ATTRS{idProduct} == "041d"
+  ENV{ACP_PROFILE_SET} = "native-instruments-traktor-audio2.conf"
+784 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:105 label="" goto="" at=-1
+  ATTRS{idVendor} == "17cc"
+  ATTRS{idProduct} == "1010"
+  ENV{ACP_PROFILE_SET} = "native-instruments-traktor-audio6.conf"
+785 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:106 label="" goto="" at=-1
+  ATTRS{idVendor} == "17cc"
+  ATTRS{idProduct} == "1011"
+  ENV{ACP_PROFILE_SET} = "native-instruments-traktor-audio6.conf"
+786 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:109 label="" goto="" at=-1
+  ATTRS{idVendor} == "17cc"
+  ATTRS{idProduct} == "1001"
+  ENV{ACP_PROFILE_SET} = "native-instruments-komplete-audio6.conf"
+787 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:111 label="" goto="" at=-1
+  ATTRS{idVendor} == "17cc"
+  ATTRS{idProduct} == "1870"
+  ENV{ACP_PROFILE_SET} = "native-instruments-komplete-audio6.conf"
+788 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:112 label="" goto="" at=-1
+  ATTRS{idVendor} == "17cc"
+  ATTRS{idProduct} == "1021"
+  ENV{ACP_PROFILE_SET} = "native-instruments-traktor-audio10.conf"
+789 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:113 label="" goto="" at=-1
+  ATTRS{idVendor} == "0763"
+  ATTRS{idProduct} == "2012"
+  ENV{ACP_PROFILE_SET} = "maudio-fasttrack-pro.conf"
+790 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:114 label="" goto="" at=-1
+  ATTRS{idVendor} == "045e"
+  ATTRS{idProduct} == "02bb"
+  ENV{ACP_PROFILE_SET} = "kinect-audio.conf"
+791 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:115 label="" goto="" at=-1
+  ATTRS{idVendor} == "041e"
+  ATTRS{idProduct} == "322c"
+  ENV{ACP_PROFILE_SET} = "sb-omni-surround-5.1.conf"
+792 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:116 label="" goto="" at=-1
+  ATTRS{idVendor} == "0bda"
+  ATTRS{idProduct} == "4014"
+  ENV{ACP_PROFILE_SET} = "dell-dock-tb16-usb-audio.conf"
+793 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:117 label="" goto="" at=-1
+  ATTRS{idVendor} == "0bda"
+  ATTRS{idProduct} == "402e"
+  ENV{ACP_PROFILE_SET} = "dell-dock-tb16-usb-audio.conf"
+794 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:118 label="" goto="" at=-1
+  ATTRS{idVendor} == "08bb"
+  ATTRS{idProduct} == "2902"
+  ENV{ACP_PROFILE_SET} = "texas-instruments-pcm2902.conf"
+795 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:119 label="" goto="" at=-1
+  ATTRS{idVendor} == "03f0"
+  ATTRS{idProduct} == "0269"
+  ENV{ACP_PROFILE_SET} = "hp-tbt-dock-120w-g2.conf"
+796 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:120 label="" goto="" at=-1
+  ATTRS{idVendor} == "03f0"
+  ATTRS{idProduct} == "0567"
+  ENV{ACP_PROFILE_SET} = "hp-tbt-dock-audio-module.conf"
+797 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:121 label="" goto="" at=-1
+  ATTRS{idVendor} == "046d"
+  ATTRS{idProduct} == "0a4c"
+  ENV{ACP_PROFILE_SET} = "logi407.conf"
+798 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:125 label="" goto="" at=-1
+  ATTRS{idVendor} == "1038"
+  ATTRS{idProduct} == "1260"
+  ENV{ACP_PROFILE_SET} = "usb-gaming-headset.conf"
+799 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:126 label="" goto="" at=-1
+  ATTRS{idVendor} == "1038"
+  ATTRS{idProduct} == "12ad"
+  ENV{ACP_PROFILE_SET} = "usb-gaming-headset.conf"
+800 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:127 label="" goto="" at=-1
+  ATTRS{idVendor} == "1038"
+  ATTRS{idProduct} == "1294"
+  ENV{ACP_PROFILE_SET} = "usb-gaming-headset.conf"
+801 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:128 label="" goto="" at=-1
+  ATTRS{idVendor} == "1038"
+  ATTRS{idProduct} == "1730"
+  ENV{ACP_PROFILE_SET} = "usb-gaming-headset.conf"
+802 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:130 label="" goto="" at=-1
+  ATTRS{idVendor} == "1038"
+  ATTRS{idProduct} == "1282"
+  ENV{ACP_PROFILE_SET} = "usb-gaming-headset.conf"
+803 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:132 label="" goto="" at=-1
+  ATTRS{idVendor} == "1038"
+  ATTRS{idProduct} == "12c4"
+  ENV{ACP_PROFILE_SET} = "usb-gaming-headset.conf"
+804 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:134 label="" goto="" at=-1
+  ATTRS{idVendor} == "2f12"
+  ATTRS{idProduct} == "0109"
+  ENV{ACP_PROFILE_SET} = "usb-gaming-headset.conf"
+805 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:136 label="" goto="" at=-1
+  ATTRS{idVendor} == "9886"
+  ATTRS{idProduct} == "002c"
+  ENV{ACP_PROFILE_SET} = "usb-gaming-headset.conf"
+806 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:138 label="" goto="" at=-1
+  ATTRS{idVendor} == "9886"
+  ATTRS{idProduct} == "0038"
+  ENV{ACP_PROFILE_SET} = "usb-gaming-headset.conf"
+807 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:140 label="" goto="" at=-1
+  ATTRS{idVendor} == "9886"
+  ATTRS{idProduct} == "0045"
+  ENV{ACP_PROFILE_SET} = "usb-gaming-headset.conf"
+808 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:143 label="" goto="" at=-1
+  ATTRS{idVendor} == "1532"
+  ATTRS{idProduct} == "0520"
+  ENV{ACP_PROFILE_SET} = "usb-gaming-headset.conf"
+809 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:145 label="" goto="" at=-1
+  ATTRS{idVendor} == "1532"
+  ATTRS{idProduct} == "0579"
+  ENV{ACP_PROFILE_SET} = "usb-gaming-headset.conf"
+810 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:147 label="" goto="" at=-1
+  ATTRS{idVendor} == "1532"
+  ATTRS{idProduct} == "057a"
+  ENV{ACP_PROFILE_SET} = "usb-gaming-headset.conf"
+811 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:153 label="" goto="" at=-1
+  ATTRS{idVendor} == "1038"
+  ATTRS{idProduct} == "1250"
+  ENV{ACP_PROFILE_SET} = "steelseries-arctis-common-usb-audio.conf"
+812 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:154 label="" goto="" at=-1
+  ATTRS{idVendor} == "1038"
+  ATTRS{idProduct} == "12aa"
+  ENV{ACP_PROFILE_SET} = "steelseries-arctis-common-usb-audio.conf"
+813 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:155 label="" goto="" at=-1
+  ATTRS{idVendor} == "1038"
+  ATTRS{idProduct} == "1252"
+  ENV{ACP_PROFILE_SET} = "steelseries-arctis-common-usb-audio.conf"
+814 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:157 label="" goto="" at=-1
+  ATTRS{idVendor} == "147a"
+  ATTRS{idProduct} == "e055"
+  ENV{ACP_PROFILE_SET} = "cmedia-high-speed-true-hdaudio.conf"
+815 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:165 label="" goto="" at=-1
+  ATTRS{idVendor} == "0951"
+  ATTRS{idProduct} == "16ff"
+  ENV{ID_ID} = "usb-HyperX_Cloud_Orbit_S_2Ch-$env{ID_USB_INTERFACE_NUM}"
+816 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:166 label="" goto="" at=-1
+  ATTRS{idVendor} == "0951"
+  ATTRS{idProduct} == "1702"
+  ENV{ID_ID} = "usb-HyperX_Cloud_Orbit_S_Hi-Res_2Ch-$env{ID_USB_INTERFACE_NUM}"
+817 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:167 label="" goto="" at=-1
+  ATTRS{idVendor} == "0951"
+  ATTRS{idProduct} == "1703"
+  ENV{ID_ID} = "usb-HyperX_Cloud_Orbit_S_3D_8Ch-$env{ID_USB_INTERFACE_NUM}"
+818 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:170 label="" goto="" at=-1
+  ATTRS{idVendor} == "2a70"
+  ATTRS{idProduct} == "1881"
+  ENV{ACP_PROFILE_SET} = "simple-headphones-mic.conf"
+819 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:177 label="" goto="" at=-1
+  ATTRS{idVendor} == "1395"
+  ATTRS{idProduct} == "005e"
+  ENV{ACP_PROFILE_SET} = "sennheiser-gsx.conf"
+820 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:178 label="" goto="" at=-1
+  ATTRS{idVendor} == "1395"
+  ATTRS{idProduct} == "00a0"
+  ENV{ACP_PROFILE_SET} = "sennheiser-gsx.conf"
+821 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:179 label="" goto="" at=-1
+  ATTRS{idVendor} == "1395"
+  ATTRS{idProduct} == "00b1"
+  ENV{ACP_PROFILE_SET} = "sennheiser-gsx.conf"
+822 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:180 label="" goto="" at=-1
+  ATTRS{idVendor} == "1395"
+  ATTRS{idProduct} == "005f"
+  ENV{ACP_PROFILE_SET} = "sennheiser-gsx.conf"
+823 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:181 label="" goto="" at=-1
+  ATTRS{idVendor} == "1395"
+  ATTRS{idProduct} == "00a1"
+  ENV{ACP_PROFILE_SET} = "sennheiser-gsx.conf"
+824 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:184 label="" goto="" at=-1
+  ATTRS{idVendor} == "1395"
+  ATTRS{idProduct} == "0089"
+  ENV{ACP_PROFILE_SET} = "usb-gaming-headset.conf"
+825 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:186 label="" goto="" at=-1
+  ATTRS{idVendor} == "1395"
+  ATTRS{idProduct} == "0300"
+  ENV{ACP_PROFILE_SET} = "usb-gaming-headset.conf"
+826 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:188 label="" goto="" at=-1
+  ATTRS{idVendor} == "1395"
+  ATTRS{idProduct} == "008a"
+  ENV{ACP_PROFILE_SET} = "usb-gaming-headset.conf"
+827 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:191 label="" goto="" at=-1
+  ATTRS{idVendor} == "0ecb"
+  ATTRS{idProduct} == "203a"
+  ENV{ACP_PROFILE_SET} = "usb-gaming-headset-gamefirst.conf"
+828 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:193 label="" goto="" at=-1
+  ATTRS{idVendor} == "0ecb"
+  ATTRS{idProduct} == "2069"
+  ENV{ACP_PROFILE_SET} = "usb-gaming-headset-gamefirst.conf"
+829 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:197 label="" goto="" at=-1
+  ATTRS{idVendor} == "0a12"
+  ATTRS{idProduct} == "4007"
+  ENV{ACP_PROFILE_SET} = "analog-only.conf"
+830 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:200 label="" goto="" at=-1
+  ATTRS{idVendor} == "0b05"
+  ATTRS{idProduct} == "189d"
+  ENV{ACP_PROFILE_SET} = "asus-xonar-se.conf"
+831 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:202 label="" goto="pipewire_end" at=838
+  GOTO{} = "pipewire_end"
+832 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:204 label="pipewire_check_pci" goto="" at=-1
+  LABEL{} = "pipewire_check_pci"
+833 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:208 label="" goto="" at=-1
+  ATTRS{vendor} == "0x1102"
+  ATTRS{device} == "0x0004"
+  ENV{ACP_PROFILE_SET} = "audigy.conf"
+834 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:210 label="" goto="" at=-1
+  ATTRS{vendor} == "0x1102"
+  ATTRS{device} == "0x0008"
+  ENV{ACP_PROFILE_SET} = "audigy.conf"
+835 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:212 label="" goto="pipewire_end" at=838
+  GOTO{} = "pipewire_end"
+836 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:214 label="pipewire_firewire_quirk" goto="" at=-1
+  LABEL{} = "pipewire_firewire_quirk"
+837 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:225 label="" goto="" at=-1
+  ATTRS{vendor} == "0x00130e"
+  ATTRS{model} == "0x00000[36]"
+  ATTRS{units} == "0x00a02d:0x010001"
+  ENV{ACP_IGNORE} = "1"
+838 /usr/lib/udev/rules.d/90-pipewire-alsa.rules:227 label="pipewire_end" goto="" at=-1
+  LABEL{} = "pipewire_end"
+839 /usr/lib/udev/rules.d/96-e2scrub.rules:2 label="" goto="" at=-1
+  ACTION{} == "add|change"
+  ENV{DM_LV_NAME} == "*.e2scrub"
+  ENV{UDISKS_IGNORE} = "1"
+  OPTIONS{} = "link_priority=-100"
+840 /usr/lib/udev/rules.d/99-libsane1.rules:2 label="" goto="" at=-1
+  ENV{DEVNAME} != ""
+  ENV{libsane_matched} == "yes"
+  RUN{} += "/bin/setfacl -m g:scanner:rw $env{DEVNAME}"
+841 /usr/lib/udev/rules.d/99-systemd.rules:10 label="" goto="systemd_end" at=875
+  ACTION{} == "remove"
+  GOTO{} = "systemd_end"
+842 /usr/lib/udev/rules.d/99-systemd.rules:12 label="" goto="" at=-1
+  SUBSYSTEM{} == "tty"
+  KERNEL{} == "tty[a-zA-Z]*|hvc*|xvc*|hvsi*|ttysclp*|sclp_line*|3270/tty[0-9]*"
+  TAG{} += "systemd"
+843 /usr/lib/udev/rules.d/99-systemd.rules:14 label="" goto="" at=-1
+  SUBSYSTEM{} == "tty"
+  KERNEL{} == "ttyS*"
+  DRIVERS{} == "serial8250"
+  ATTR{port} == "0x0"
+  ATTR{iomem_base} == "0x0"
+  ENV{SYSTEMD_READY} = "0"
+844 /usr/lib/udev/rules.d/99-systemd.rules:15 label="" goto="" at=-1
+  KERNEL{} == "vport*"
+  TAG{} += "systemd"
+845 /usr/lib/udev/rules.d/99-systemd.rules:17 label="" goto="" at=-1
+  SUBSYSTEM{} == "ptp"
+  TAG{} += "systemd"
+846 /usr/lib/udev/rules.d/99-systemd.rules:19 label="" goto="" at=-1
+  SUBSYSTEM{} == "mtd"
+  TAG{} += "systemd"
+847 /usr/lib/udev/rules.d/99-systemd.rules:21 label="" goto="" at=-1
+  SUBSYSTEM{} == "ubi"
+  TAG{} += "systemd"
+848 /usr/lib/udev/rules.d/99-systemd.rules:23 label="" goto="" at=-1
+  SUBSYSTEM{} == "block"
+  TAG{} += "systemd"
+849 /usr/lib/udev/rules.d/99-systemd.rules:27 label="" goto="" at=-1
+  SUBSYSTEM{} == "block"
+  ACTION{} == "add"
+  KERNEL{} == "dm-*"
+  ENV{DM_NAME} != "?*"
+  ENV{SYSTEMD_READY} = "0"
+850 /usr/lib/udev/rules.d/99-systemd.rules:31 label="" goto="" at=-1
+  SUBSYSTEM{} == "block"
+  ENV{DM_UDEV_DISABLE_OTHER_RULES_FLAG} == "1"
+  ENV{SYSTEMD_READY} == ""
+  IMPORT{db} = "SYSTEMD_READY"
+851 /usr/lib/udev/rules.d/99-systemd.rules:35 label="" goto="" at=-1
+  SUBSYSTEM{} == "block"
+  ENV{DM_UUID} == "CRYPT-*"
+  ENV{ID_PART_TABLE_TYPE} == ""
+  ENV{ID_FS_USAGE} == ""
+  ENV{SYSTEMD_READY} = "0"
+852 /usr/lib/udev/rules.d/99-systemd.rules:38 label="" goto="" at=-1
+  SUBSYSTEM{} == "block"
+  ENV{DEVTYPE} == "disk"
+  KERNEL{} == "md*"
+  TEST{} != "md/array_state"
+  ENV{SYSTEMD_READY} = "0"
+853 /usr/lib/udev/rules.d/99-systemd.rules:39 label="" goto="" at=-1
+  SUBSYSTEM{} == "block"
+  ENV{DEVTYPE} == "disk"
+  KERNEL{} == "md*"
+  ATTR{md/array_state} == "|clear|inactive"
+  ENV{SYSTEMD_READY} = "0"
+854 /usr/lib/udev/rules.d/99-systemd.rules:42 label="" goto="" at=-1
+  SUBSYSTEM{} == "block"
+  KERNEL{} == "loop[0-9]*"
+  ENV{DEVTYPE} == "disk"
+  TEST{} != "loop/backing_file"
+  ENV{SYSTEMD_READY} = "0"
+855 /usr/lib/udev/rules.d/99-systemd.rules:45 label="" goto="" at=-1
+  SUBSYSTEM{} == "block"
+  KERNEL{} == "nbd*"
+  ENV{DEVTYPE} == "disk"
+  TEST{} != "pid"
+  ENV{SYSTEMD_READY} = "0"
+856 /usr/lib/udev/rules.d/99-systemd.rules:54 label="" goto="" at=-1
+  SUBSYSTEM{} == "net"
+  KERNEL{} != "lo"
+  TAG{} += "systemd"
+  ENV{SYSTEMD_ALIAS} += "/sys/subsystem/net/devices/$name"
+857 /usr/lib/udev/rules.d/99-systemd.rules:55 label="" goto="" at=-1
+  SUBSYSTEM{} == "bluetooth"
+  TAG{} += "systemd"
+  ENV{SYSTEMD_ALIAS} += "/sys/subsystem/bluetooth/devices/%k"
+  ENV{SYSTEMD_WANTS} += "bluetooth.target"
+  ENV{SYSTEMD_USER_WANTS} += "bluetooth.target"
+858 /usr/lib/udev/rules.d/99-systemd.rules:58 label="" goto="" at=-1
+  ENV{ID_SMARTCARD_READER} == "?*"
+  TAG{} += "systemd"
+  ENV{SYSTEMD_WANTS} += "smartcard.target"
+  ENV{SYSTEMD_USER_WANTS} += "smartcard.target"
+859 /usr/lib/udev/rules.d/99-systemd.rules:59 label="" goto="" at=-1
+  TAG{} == "security-device"
+  TAG{} += "systemd"
+860 /usr/lib/udev/rules.d/99-systemd.rules:60 label="" goto="" at=-1
+  SUBSYSTEM{} == "sound"
+  KERNEL{} == "controlC*"
+  TAG{} += "systemd"
+  ENV{SYSTEMD_WANTS} += "sound.target"
+  ENV{SYSTEMD_USER_WANTS} += "sound.target"
+861 /usr/lib/udev/rules.d/99-systemd.rules:62 label="" goto="" at=-1
+  SUBSYSTEM{} == "printer"
+  TAG{} += "systemd"
+  ENV{SYSTEMD_WANTS} += "printer.target"
+  ENV{SYSTEMD_USER_WANTS} += "printer.target"
+862 /usr/lib/udev/rules.d/99-systemd.rules:63 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  KERNEL{} == "lp*"
+  TAG{} += "systemd"
+  ENV{SYSTEMD_WANTS} += "printer.target"
+  ENV{SYSTEMD_USER_WANTS} += "printer.target"
+863 /usr/lib/udev/rules.d/99-systemd.rules:64 label="" goto="" at=-1
+  SUBSYSTEM{} == "usb"
+  ENV{DEVTYPE} == "usb_device"
+  ENV{ID_USB_INTERFACES} == "*:0701??:*"
+  TAG{} += "systemd"
+  ENV{SYSTEMD_WANTS} += "printer.target"
+  ENV{SYSTEMD_USER_WANTS} += "printer.target"
+864 /usr/lib/udev/rules.d/99-systemd.rules:66 label="" goto="" at=-1
+  SUBSYSTEM{} == "udc"
+  TAG{} += "systemd"
+  ENV{SYSTEMD_WANTS} += "usb-gadget.target"
+865 /usr/lib/udev/rules.d/99-systemd.rules:69 label="" goto="" at=-1
+  ACTION{} == "add"
+  SUBSYSTEM{} == "net"
+  KERNEL{} != "lo"
+  RUN{} += "/usr/lib/systemd/systemd-sysctl --prefix=/net/ipv4/conf/$name --prefix=/net/ipv4/neigh/$name --prefix=/net/ipv6/conf/$name --prefix=/net/ipv6/neigh/$name"
+866 /usr/lib/udev/rules.d/99-systemd.rules:73 label="" goto="" at=-1
+  SUBSYSTEM{} == "backlight"
+  TAG{} += "systemd"
+  IMPORT{builtin} = "path_id"
+  ENV{SYSTEMD_WANTS} += "systemd-backlight@backlight:$name.service"
+867 /usr/lib/udev/rules.d/99-systemd.rules:74 label="" goto="" at=-1
+  SUBSYSTEM{} == "leds"
+  KERNEL{} == "*kbd_backlight*"
+  TAG{} += "systemd"
+  IMPORT{builtin} = "path_id"
+  ENV{SYSTEMD_WANTS} += "systemd-backlight@leds:$name.service"
+868 /usr/lib/udev/rules.d/99-systemd.rules:77 label="" goto="" at=-1
+  SUBSYSTEM{} == "rfkill"
+  ENV{SYSTEMD_RFKILL} = "1"
+869 /usr/lib/udev/rules.d/99-systemd.rules:78 label="" goto="" at=-1
+  SUBSYSTEM{} == "rfkill"
+  IMPORT{builtin} = "path_id"
+870 /usr/lib/udev/rules.d/99-systemd.rules:79 label="" goto="" at=-1
+  SUBSYSTEM{} == "misc"
+  KERNEL{} == "rfkill"
+  TAG{} += "systemd"
+  ENV{SYSTEMD_WANTS} += "systemd-rfkill.socket"
+871 /usr/lib/udev/rules.d/99-systemd.rules:82 label="" goto="" at=-1
+  SUBSYSTEM{} == "module"
+  KERNEL{} == "fuse"
+  TAG{} += "systemd"
+  ENV{SYSTEMD_WANTS} += "sys-fs-fuse-connections.mount"
+872 /usr/lib/udev/rules.d/99-systemd.rules:83 label="" goto="" at=-1
+  SUBSYSTEM{} == "module"
+  KERNEL{} == "configfs"
+  TAG{} += "systemd"
+  ENV{SYSTEMD_WANTS} += "sys-kernel-config.mount"
+873 /usr/lib/udev/rules.d/99-systemd.rules:87 label="" goto="" at=-1
+  SUBSYSTEM{} == "tpmrm"
+  KERNEL{} == "tpmrm[0-9]*"
+  TAG{} += "systemd"
+  ENV{SYSTEMD_WANTS} += "tpm2.target"
+874 /usr/lib/udev/rules.d/99-systemd.rules:88 label="" goto="" at=-1
+  SUBSYSTEM{} == "tpm"
+  KERNEL{} == "tpm[0-9]*"
+  TAG{} += "systemd"
+875 /usr/lib/udev/rules.d/99-systemd.rules:90 label="systemd_end" goto="" at=-1
+  LABEL{} = "systemd_end"

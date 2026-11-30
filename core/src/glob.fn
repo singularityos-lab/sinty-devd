@@ -1,0 +1,301 @@
+package sinty.devd
+
+import std.text
+import texts
+
+// How far a piece of a pattern got into a name.
+struct chunkEnd {
+    // Holds where the name goes on after what the piece matched.
+    rest u64
+    ok bool
+    // Tells that the pattern itself is malformed.
+    bad bool
+}
+
+fn failedChunk(bad bool) chunkEnd {
+    chunkEnd { rest = 0 ok = false bad = bad }
+}
+
+// One character of a class, read from a pattern.
+struct classRune {
+    code u64
+    next u64
+    bad bool
+}
+
+// Reads a character of a class at a position of a pattern, taking the
+// one after a backslash as it is. The class must go on after it.
+fn classRuneAt(pattern String, at u64, end u64) classRune {
+    var position = at
+    const first = texts.ByteAt(pattern, position)
+    if position >= end || first == 45 || first == 93 {
+        return classRune { code = 0 next = position bad = true }
+    }
+    if first == 92 {
+        position += 1
+        if position >= end return classRune { code = 0 next = position bad = true }
+    }
+    const rune = texts.RuneAt(texts.Slice(pattern, position, end), 0)
+    const next = position + rune.Width
+    const broken = !rune.Valid || next >= end
+    classRune { code = rune.Code next = next bad = broken }
+}
+
+// What reading a class of a pattern found.
+struct classEnd {
+    next u64
+    matched bool
+    bad bool
+}
+
+// Reads a `[...]` class that starts after its bracket and tells whether
+// a character is in it.
+fn classAt(pattern String, start u64, end u64, code u64) classEnd {
+    var position = start
+    var negated = false
+    if position < end && texts.ByteAt(pattern, position) == 94 {
+        negated = true
+        position += 1
+    }
+    var matched = false
+    var ranges = 0
+    while true {
+        if position < end && texts.ByteAt(pattern, position) == 93 && ranges > 0 {
+            position += 1
+            break
+        }
+        const low = classRuneAt(pattern, position, end)
+        if low.bad return classEnd { next = position matched = false bad = true }
+        position = low.next
+        var high = low.code
+        if texts.ByteAt(pattern, position) == 45 {
+            const upper = classRuneAt(pattern, position + 1, end)
+            if upper.bad return classEnd { next = position matched = false bad = true }
+            high = upper.code
+            position = upper.next
+        }
+        if low.code <= code && code <= high {
+            matched = true
+        }
+        ranges += 1
+    }
+    classEnd { next = position matched = matched != negated bad = false }
+}
+
+// Where a piece of a pattern and a name are while they are matched.
+struct walk {
+    position u64
+    at u64
+    failed bool
+}
+
+methods walk {
+    // Reads a class and the character of the name it stands for.
+    fn class(&self, pattern String, end u64, name String, limit u64) bool {
+        var seen u64 = 0
+        if !self.failed {
+            const rune = texts.RuneAt(texts.Slice(name, self.at, limit), 0)
+            seen = rune.Code
+            self.at += rune.Width
+        }
+        const read = classAt(pattern, self.position + 1, end, seen)
+        if read.bad return false
+        self.position = read.next
+        if !read.matched {
+            self.failed = true
+        }
+        true
+    }
+
+    // Reads a `?` and the character of the name it stands for.
+    fn single(&self, name String, limit u64) void {
+        if !self.failed {
+            if texts.ByteAt(name, self.at) == 47 {
+                self.failed = true
+            }
+            const width = texts.RuneAt(texts.Slice(name, self.at, limit), 0).Width
+            self.at += width
+        }
+        self.position += 1
+    }
+
+    // Reads a character meant as itself and the byte of the name it
+    // stands for.
+    fn literal(&self, pattern String, name String) void {
+        if !self.failed {
+            if texts.ByteAt(pattern, self.position) != texts.ByteAt(name, self.at) {
+                self.failed = true
+            }
+            self.at += 1
+        }
+        self.position += 1
+    }
+}
+
+// Matches a piece of a pattern that holds no free `*` against the start
+// of a name. After the match fails the piece is still read to its end,
+// so that a malformed pattern is told.
+fn matchChunk(pattern String, start u64, end u64, name String, from u64, limit u64) chunkEnd {
+    var state = walk { position = start at = from failed = false }
+    while state.position < end {
+        if !state.failed && state.at >= limit {
+            state.failed = true
+        }
+        const code = texts.ByteAt(pattern, state.position)
+        if code == 91 {
+            if !state.class(pattern, end, name, limit) return failedChunk(true)
+            continue
+        }
+        if code == 63 {
+            state.single(name, limit)
+            continue
+        }
+        if code == 92 {
+            state.position += 1
+            if state.position >= end return failedChunk(true)
+        }
+        state.literal(pattern, name)
+    }
+    if state.failed return failedChunk(false)
+    chunkEnd { rest = state.at ok = true bad = false }
+}
+
+// A piece of a pattern: whether stars come before it, and where it ends.
+struct chunk {
+    star bool
+    start u64
+    end u64
+}
+
+fn scanChunk(pattern String, from u64) chunk {
+    const size = text.ByteLen(pattern)
+    var start = from
+    var star = false
+    while start < size && texts.ByteAt(pattern, start) == 42 {
+        start += 1
+        star = true
+    }
+    var inRange = false
+    var index = start
+    while index < size {
+        const code = texts.ByteAt(pattern, index)
+        if code == 92 && index + 1 < size {
+            index += 1
+        }
+        if code == 91 {
+            inRange = true
+        }
+        if code == 93 {
+            inRange = false
+        }
+        if code == 42 && !inRange break
+        index += 1
+    }
+    chunk { star = star start = start end = index }
+}
+
+fn hasSlash(name String, from u64) bool {
+    var index = from
+    while index < text.ByteLen(name) {
+        if texts.ByteAt(name, index) == 47 return true
+        index += 1
+    }
+    false
+}
+
+// Checks that what is left of a pattern is well formed.
+fn restIsBad(pattern String, from u64) bool {
+    var position = from
+    while position < text.ByteLen(pattern) {
+        const piece = scanChunk(pattern, position)
+        if matchChunk(pattern, piece.start, piece.end, "", 0, 0).bad return true
+        position = piece.end
+    }
+    false
+}
+
+// Looks for a piece of a pattern further on in a name, after a star.
+// Returns where the name goes on, or the length of the name plus one
+// when the piece is nowhere; `bad` tells a malformed pattern.
+fn afterStar(pattern String, piece chunk, name String, from u64, last bool) chunkEnd {
+    const limit = text.ByteLen(name)
+    var index = from
+    while index < limit && texts.ByteAt(name, index) != 47 {
+        const found = matchChunk(pattern, piece.start, piece.end, name, index + 1, limit)
+        if found.bad return failedChunk(true)
+        if found.ok && !(last && found.rest < limit) return found
+        index += 1
+    }
+    failedChunk(false)
+}
+
+// Matches a shell pattern against a whole name: `*` for any run of
+// characters, `?` for one, `[...]` for a class, a backslash before a
+// character meant as itself. Neither `*` nor `?` matches a slash.
+// Returns 1 for a match, 0 for none and -1 for a malformed pattern.
+fn matchPattern(pattern String, name String) i32 {
+    const size = text.ByteLen(pattern)
+    const limit = text.ByteLen(name)
+    var position u64 = 0
+    var at u64 = 0
+    while position < size {
+        const piece = scanChunk(pattern, position)
+        position = piece.end
+        if piece.star && piece.start == piece.end {
+            if hasSlash(name, at) return 0
+            return 1
+        }
+        const last = position >= size
+        const here = matchChunk(pattern, piece.start, piece.end, name, at, limit)
+        if here.ok && (here.rest >= limit || !last) {
+            at = here.rest
+            continue
+        }
+        if here.bad return -1
+        var moved = false
+        if piece.star {
+            const later = afterStar(pattern, piece, name, at, last)
+            if later.bad return -1
+            if later.ok {
+                at = later.rest
+                moved = true
+            }
+        }
+        if moved continue
+        if restIsBad(pattern, position) return -1
+        return 0
+    }
+    if at >= limit return 1
+    0
+}
+
+fn special(pattern String) bool {
+    var index u64 = 0
+    while index < text.ByteLen(pattern) {
+        const code = texts.ByteAt(pattern, index)
+        if code == 42 || code == 63 || code == 91 || code == 124 return true
+        index += 1
+    }
+    false
+}
+
+fn withoutSlashes(value String) String {
+    texts.Replace(value, "/", "\0")
+}
+
+// Matches a rule pattern against a value: alternatives with `|` between
+// them, each a shell pattern in which `[!` negates a class. A pattern
+// or a value with slashes also matches when its stars cross them.
+fn Glob(pattern String, value String) bool {
+    if !special(pattern) return pattern == value
+    const alternatives = texts.Split(pattern, 124)
+    var index = 0
+    while index < alternatives.Len() {
+        const alternative = texts.Replace(alternatives.At(index), "[!", "[^")
+        index += 1
+        if matchPattern(alternative, value) == 1 return true
+        if !text.Contains(alternative, "/") && !text.Contains(value, "/") continue
+        if matchPattern(withoutSlashes(alternative), withoutSlashes(value)) == 1 return true
+    }
+    false
+}

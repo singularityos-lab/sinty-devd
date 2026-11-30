@@ -1,0 +1,4 @@
+GOTO="end"
+SUBSYSTEM=="net", NAME="lan%n"
+LABEL="end"
+LABEL="end"

@@ -1,0 +1,12 @@
+# comment
+   
+KERNEL=="sd*", SUBSYSTEM=="block", \
+  ATTR{queue/rotational}=="0", SYMLINK+="disk/by-test/%k", \
+  ENV{ID_TEST}="a \"quoted\" \\ value"
+ACTION!="add|change", GOTO="end"
+ENV{X}:="final",OPTIONS+="link_priority=100"  # trailing
+LABEL="end"
+GOTO="nowhere"
+TAG-="gone", RUN{builtin}+="kmod load", IMPORT{program}="/bin/true %p"
+KERNEL=="a"KERNEL=="b"	,,  NAME="x\ty"
+ENV{a b}=="c{d}", ATTR{x}="with # hash" # real comment
