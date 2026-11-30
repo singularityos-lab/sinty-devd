@@ -1,0 +1,388 @@
+package sinty.devadm
+
+import linux
+import sinty.devd
+import std.bytes
+import std.format
+import std.fs
+import std.io
+import std.parse
+import std.text
+import sysfiles
+import texts
+
+fn say(message String) void {
+    // Nothing can be done about a standard output that is closed.
+    discard io.WriteStdoutText(message)
+}
+
+fn complain(message String) void {
+    // Nothing can be done about a standard error that is closed.
+    discard io.WriteStderrText(message)
+}
+
+fn usage() i32 {
+    complain(
+        "usage: sinty-devadm COMMAND [OPTIONS]\n\n" +
+        "  trigger [--action=ACTION] [--type=devices|subsystems] [--subsystem-match=NAME]\n" +
+        "          [--attr-match=ATTR=VALUE] [--sysname-match=NAME]\n" +
+        "  settle  [--timeout=SECONDS]\n" + "  control --reload\n" +
+        "  info    [--query=property] DEVICE\n"
+    )
+    2
+}
+
+// An option read from the arguments: its value, and where to go on.
+struct option {
+    value String
+    found bool
+    next i32
+}
+
+// Reads `--long=value`, `--long value`, `-s value` or `-svalue` at a
+// position of the arguments.
+fn optionAt(args texts.List, index i32, long String, short String) option {
+    const argument = args.At(index)
+    const none = option { value = "" found = false next = index + 1 }
+    if text.StartsWith(argument, long + "=") {
+        const value = texts.Slice(argument, text.ByteLen(long) + 1, text.ByteLen(argument))
+        return option { value = value found = true next = index + 1 }
+    }
+    if argument == long || (short != "" && argument == short) {
+        if index + 1 < args.Len() {
+            return option { value = args.At(index + 1) found = true next = index + 2 }
+        }
+        return option { value = "" found = true next = index + 1 }
+    }
+    const glued = short != "" && text.StartsWith(argument, short)
+    if glued && text.ByteLen(argument) > text.ByteLen(short) {
+        const value = texts.Slice(argument, text.ByteLen(short), text.ByteLen(argument))
+        return option { value = value found = true next = index + 1 }
+    }
+    none
+}
+
+fn anyMatches(patterns texts.List, value String) bool {
+    var index = 0
+    while index < patterns.Len() {
+        if devd.Matches(patterns.At(index), value) return true
+        index += 1
+    }
+    false
+}
+
+// Which devices an event is asked for.
+struct filter {
+    subsystems texts.List
+    names texts.List
+    attrs texts.List
+    values texts.List
+
+    fn fits(self, directory String) bool {
+        if self.subsystems.Len() > 0 {
+            const target = linux.ReadLink(directory + "/subsystem") else {
+                return false
+            }
+            if !anyMatches(self.subsystems, sysfiles.Base(target)) return false
+        }
+        if self.names.Len() > 0 && !anyMatches(self.names, sysfiles.Base(directory)) {
+            return false
+        }
+        var index = 0
+        while index < self.attrs.Len() {
+            const content = fs.ReadTextSync(directory + "/" + self.attrs.At(index), 65536) else {
+                return false
+            }
+            if !devd.Matches(self.values.At(index), texts.Trim(content)) return false
+            index += 1
+        }
+        true
+    }
+}
+
+fn collect(directory String, wanted filter, &found texts.List) void {
+    const names = sysfiles.Children(directory)
+    var index = 0
+    while index < names.Len() {
+        const name = names.At(index)
+        const path = directory + "/" + name
+        index += 1
+        const status = linux.LinkStatus(path) else {
+            continue
+        }
+        if status.IsDirectory() {
+            collect(path, wanted, &found)
+        }
+        if name == "uevent" && status.IsRegular() && wanted.fits(directory) {
+            found.Append(text.Copy(path))
+        }
+    }
+}
+
+fn subsystemEvents(sys String, wanted filter) texts.List {
+    var paths = texts.NewList()
+    const roots = texts.Fields("bus class")
+    var root = 0
+    while root < roots.Len() {
+        const top = sys + "/" + roots.At(root)
+        root += 1
+        const names = sysfiles.Children(top)
+        var index = 0
+        while index < names.Len() {
+            const name = names.At(index)
+            index += 1
+            if wanted.subsystems.Len() > 0 && !anyMatches(wanted.subsystems, name) continue
+            paths.Append(top + "/" + name + "/uevent")
+        }
+    }
+    paths
+}
+
+fn trigger(args texts.List) i32 {
+    var verb = "change"
+    var kind = "devices"
+    var wanted = filter {
+        subsystems = texts.NewList()
+        names = texts.NewList()
+        attrs = texts.NewList()
+        values = texts.NewList()
+    }
+    var index = 1
+    while index < args.Len() {
+        const chosen = optionAt(args, index, "--action", "-c")
+        if chosen.found {
+            verb = text.Copy(chosen.value)
+            index = chosen.next
+            continue
+        }
+        const typed = optionAt(args, index, "--type", "-t")
+        if typed.found {
+            kind = text.Copy(typed.value)
+            index = typed.next
+            continue
+        }
+        const subsystem = optionAt(args, index, "--subsystem-match", "-s")
+        if subsystem.found {
+            wanted.subsystems.Append(text.Copy(subsystem.value))
+            index = subsystem.next
+            continue
+        }
+        const named = optionAt(args, index, "--sysname-match", "-y")
+        if named.found {
+            wanted.names.Append(text.Copy(named.value))
+            index = named.next
+            continue
+        }
+        const attr = optionAt(args, index, "--attr-match", "-a")
+        if attr.found {
+            const halves = texts.Cut(attr.value, "=")
+            var value = text.Copy(halves.After)
+            if value == "" {
+                value = "*"
+            }
+            wanted.attrs.Append(text.Copy(halves.Before))
+            wanted.values.Append(text.Copy(value))
+            index = attr.next
+            continue
+        }
+        index += 1
+    }
+    var paths = texts.NewList()
+    if kind == "subsystems" {
+        paths = subsystemEvents("/sys", wanted)
+    } else {
+        collect("/sys/devices", wanted, &paths)
+    }
+    const ordered = paths.Sorted()
+    index = 0
+    while index < ordered.Len() {
+        // A device that went away meanwhile takes no event.
+        discard devd.WriteAction(ordered.At(index), verb)
+        index += 1
+    }
+    0
+}
+
+// What the daemon answered; `running` is false when nobody listens.
+struct answer {
+    line String
+    running bool
+    failure String
+}
+
+fn request(line String, seconds u64) answer {
+    const connection = linux.ConnectLocal("/run/sinty-devd/control", seconds * 1000) else {
+        return answer { line = "" running = false failure = "sinty-devd is not running" }
+    }
+    // A daemon that went away is told by the read that follows.
+    discard linux.WriteSome(connection, bytes.FromText(line + "\n"))
+    var collected = ""
+    var open = true
+    while open && !text.Contains(collected, "\n") {
+        const chunk = linux.ReadSome(connection, 4096) else {
+            linux.CloseDescriptor(connection)
+            return answer { line = "" running = true failure = "no answer from sinty-devd" }
+        }
+        const part = chunk.Text() else {
+            break
+        }
+        open = part != ""
+        collected += part
+    }
+    linux.CloseDescriptor(connection)
+    answer { line = texts.Trim(collected) running = true failure = "" }
+}
+
+fn fail(message String) i32 {
+    complain("sinty-devadm: " + message + "\n")
+    1
+}
+
+fn leadingNumber(value String) u64 {
+    var end u64 = 0
+    while end < text.ByteLen(value) {
+        const code = texts.ByteAt(value, end)
+        if code < 48 || code > 57 break
+        end += 1
+    }
+    const number = parse.U64(texts.Slice(value, 0, end)) else {
+        return 0
+    }
+    number
+}
+
+fn settle(args texts.List) i32 {
+    var seconds u64 = 120
+    var index = 1
+    while index < args.Len() {
+        const chosen = optionAt(args, index, "--timeout", "-t")
+        index = chosen.next
+        if chosen.found {
+            seconds = leadingNumber(chosen.value)
+        }
+    }
+    if seconds == 0 {
+        seconds = 120
+    }
+    const got = request("settle " + format.U64(seconds), seconds + 5)
+    if !got.running return 0
+    if got.failure != "" return fail(got.failure)
+    if got.line != "ok" return fail("timed out waiting for events")
+    0
+}
+
+fn control(args texts.List) i32 {
+    var index = 1
+    while index < args.Len() {
+        const argument = args.At(index)
+        index += 1
+        const reload = argument == "--reload" || argument == "-R" || argument == "--reload-rules"
+        if !reload continue
+        const got = request("reload", 30)
+        if got.failure != "" return fail(got.failure)
+        if got.line != "ok" return fail(got.line)
+    }
+    0
+}
+
+// Finds the device directory behind a device node.
+fn pathOfNode(node String) Result<String, String> {
+    const status = linux.Status(node) else error {
+        return .Err("stat " + node + ": " + linux.Describe(error))
+    }
+    var kind = ""
+    if status.IsBlockDevice() {
+        kind = "block"
+    }
+    if status.IsCharacterDevice() {
+        kind = "char"
+    }
+    if kind == "" return .Err(node + " is not a device node")
+    const numbers = format.U32(status.Major) + ":" + format.U32(status.Minor)
+    const target = linux.ReadLink("/sys/dev/" + kind + "/" + numbers) else {
+        return .Err(node + " is not a device node")
+    }
+    const resolved = devd.CleanPath("/sys/dev/" + kind + "/" + target)
+    .Ok(texts.Slice(resolved, 4, text.ByteLen(resolved)))
+}
+
+fn rooted(path String) String {
+    var rest = text.Copy(path)
+    if text.StartsWith(rest, "/sys") {
+        rest = texts.Slice(rest, 4, text.ByteLen(rest))
+    }
+    while text.StartsWith(rest, "/") {
+        rest = texts.Slice(rest, 1, text.ByteLen(rest))
+    }
+    "/" + rest
+}
+
+// Returns the device directory a name stands for: a node, with or
+// without `/dev/`, or a path under `/sys`.
+fn devicePath(wanted String) Result<String, String> {
+    if !text.StartsWith(wanted, "/dev/") && text.Contains(wanted, "/") {
+        return .Ok(rooted(wanted))
+    }
+    var node = text.Copy(wanted)
+    if !text.StartsWith(node, "/dev/") {
+        node = "/dev/" + node
+    }
+    const path = pathOfNode(node) else reason {
+        return .Err(reason)
+    }
+    .Ok(rooted(path))
+}
+
+fn info(args texts.List) i32 {
+    var wanted = ""
+    var index = 1
+    while index < args.Len() {
+        const named = optionAt(args, index, "--name", "-n")
+        if named.found {
+            wanted = text.Copy(named.value)
+            index = named.next
+            continue
+        }
+        const pathed = optionAt(args, index, "--path", "-p")
+        if pathed.found {
+            wanted = text.Copy(pathed.value)
+            index = pathed.next
+            continue
+        }
+        if !text.StartsWith(args.At(index), "-") {
+            wanted = args.At(index)
+        }
+        index += 1
+    }
+    if wanted == "" return fail("no device given")
+    const path = devicePath(wanted) else reason {
+        return fail(reason)
+    }
+    const all = devd.Describe("/sys", "/run/udev", path) else reason {
+        return fail(reason)
+    }
+    const names = all.SortedNames()
+    index = 0
+    while index < names.Len() {
+        say(names.At(index) + "=" + all.Get(names.At(index)) + "\n")
+        index += 1
+    }
+    0
+}
+
+fn main(arguments [String]) i32 {
+    var args = texts.NewList()
+    for value in arguments {
+        args.Append(text.Copy(value))
+    }
+    if args.Len() == 0 return usage()
+    const command = args.At(0)
+    if command == "trigger" return trigger(args)
+    if command == "settle" return settle(args)
+    if command == "control" return control(args)
+    if command == "info" return info(args)
+    if command == "hwdb" return 0
+    if command == "-h" || command == "--help" || command == "help" return usage()
+    complain("sinty-devadm: unknown command " + texts.Quoted(command) + "\n")
+    2
+}

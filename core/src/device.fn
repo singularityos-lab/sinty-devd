@@ -561,3 +561,9 @@ fn cleanPath(path String) String {
 fn unsigned(value i32) u64 {
     index64(value)
 }
+
+// Writes an absolute path without empty or `.` parts, each `..` taking
+// away the part before it.
+fn CleanPath(path String) String {
+    cleanPath(path)
+}

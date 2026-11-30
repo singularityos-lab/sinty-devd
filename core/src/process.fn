@@ -179,10 +179,13 @@ methods Manager {
     }
 
     fn adjust(self, device Device, found linux.FileStatus, mode i64, user i64, group i64) void {
-        const block = found.IsBlockDevice()
-        const right = (device.IsBlock() && block) || (!device.IsBlock() && found.IsCharacterDevice())
-        const numbers = i64.From(found.Major) == device.Major && i64.From(found.Minor) == device.Minor
-        if !right || !numbers return
+        var right = found.IsCharacterDevice()
+        if device.IsBlock() {
+            right = found.IsBlockDevice()
+        }
+        const major = i64.From(found.Major)
+        const minor = i64.From(found.Minor)
+        if !right || major != device.Major || minor != device.Minor return
         if mode >= 0 && i64.From(found.Mode & 4095) != mode {
             const wanted = u32.From(mode) else {
                 return
@@ -366,8 +369,9 @@ methods Manager {
     }
 }
 
-// Writes an action into an event file of the kernel.
-fn writeAction(path String, verb String) bool {
+// Writes an action into an event file of the kernel; false when the
+// file cannot be written.
+fn WriteAction(path String, verb String) bool {
     const descriptor = linux.OpenToWrite(path) else {
         return false
     }
@@ -428,10 +432,42 @@ fn Trigger(sys String, verb String) i32 {
     var count = 0
     index = 0
     while index < paths.Len() {
-        if writeAction(paths.At(index), verb) {
+        if WriteAction(paths.At(index), verb) {
             count += 1
         }
         index += 1
     }
     count
+}
+
+// Returns everything known about a device: what the kernel says, what
+// the database holds, its links and its tags.
+fn Describe(sys String, run String, path String) Result<sysfiles.Settings, String> {
+    const device = FromSyspath(sys, path) else reason {
+        return .Err(reason)
+    }
+    var all = sysfiles.NoSettings()
+    var index = 0
+    while index < device.Props.Len() {
+        const name = device.Props.NameAt(index)
+        all.Set(name, device.Props.Get(name))
+        index += 1
+    }
+    const known = dbRead(run, device.ID())
+    index = 0
+    while index < known.props.Len() {
+        const name = known.props.NameAt(index)
+        all.Set(name, known.props.Get(name))
+        index += 1
+    }
+    if known.links.Len() > 0 {
+        all.Set("DEVLINKS", texts.Join(known.links, " "))
+    }
+    if known.tags.Len() > 0 {
+        all.Set("TAGS", ":" + texts.Join(known.tags, ":") + ":")
+    }
+    if known.initialized > 0 {
+        all.Set("USEC_INITIALIZED", format.I64(known.initialized))
+    }
+    .Ok(all)
 }

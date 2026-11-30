@@ -1,0 +1,16 @@
+format foundation.lock/v1
+root sinty.devdaemon 1.0.0
+target linux
+package linux 0.1.16 sha256:3dae8c3594d619e24c9852cd0325e41bf201c9afb31dd22ddee22811fb2366f7 registry foundation
+package sinty.devd 1.0.0 sha256:e98f0699c2880ab5f297641a75eff791295a341b0884e77b5f44a72daa73bd24 path core
+package sysfiles 0.1.1 sha256:b715adf3342dd820c8c18e3a7f7229cb7487369c9c801e6f0d98a7e727d6ba79 registry foundation
+package texts 0.1.2 sha256:0a6bb89eceb8f0f68af666a9caba70266777d3f7d764fb7c852836b0d3be95af registry foundation
+edge sinty.devd linux
+edge sinty.devd sysfiles
+edge sinty.devd texts
+edge sinty.devdaemon linux
+edge sinty.devdaemon sinty.devd
+edge sinty.devdaemon sysfiles
+edge sinty.devdaemon texts
+edge sysfiles linux
+edge sysfiles texts

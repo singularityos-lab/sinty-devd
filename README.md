@@ -62,14 +62,16 @@ the one `sinty-devd` computes from the same sysfs, rules and hardware database.
     SINTY_DEVD_HOST_DB=/path/to/copy/of/run/udev/data \
     SINTY_DEVD_HOST_RULES=/path/to/rules.d \
     SINTY_DEVD_HWDB=/path/to/hwdb.bin \
-    go test ./internal/...
+    make test
 
 ## Build
 
     make build            # ./sinty-devd and ./sinty-devadm
-    make static           # stripped static binaries for the image
     make test
-    go build ./...        # plain build
+    make check            # formatting and lint
 
-Requires Go >= 1.25 and Linux. The only non-stdlib dependency is
-`golang.org/x/sys/unix`.
+Written in [Foundation](https://lang.foundation). Requires the Foundation SDK
+1.0.0, Foundation Build and Linux. The `linux`, `sysfiles` and `texts`
+packages come from the Foundation registry; what is specific to device
+management (the hardware database, the input and network ioctls) is a small
+C file in `core/native`.

@@ -299,3 +299,9 @@ fn Glob(pattern String, value String) bool {
     }
     false
 }
+
+// Reports whether a shell pattern matches a whole name, the way a file
+// name is matched: neither `*` nor `?` crosses a slash.
+fn Matches(pattern String, name String) bool {
+    matchPattern(pattern, name) == 1
+}

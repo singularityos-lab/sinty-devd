@@ -1,0 +1,328 @@
+package sinty.devdaemon
+
+import linux
+import sinty.devd
+import std.bytes
+import std.format
+import std.fs
+import std.io
+import std.parse
+import std.text
+import sysfiles
+import texts
+
+fn controlSocket() String {
+    "/run/sinty-devd/control"
+}
+
+fn udevControl() String {
+    "/run/udev/control"
+}
+
+fn log(message String) void {
+    // A daemon whose standard error is closed still does its work.
+    discard io.WriteStderrText("sinty-devd: " + message + "\n")
+}
+
+// Reads an event of the kernel: `action@path`, then `NAME=value` parts
+// with a NUL byte after each. `valid` is false for a message that is not
+// one, or that lacks its action or its path.
+struct received {
+    event sysfiles.Settings
+    valid bool
+}
+
+fn parseEvent(message String) received {
+    var read = received { event = sysfiles.NoSettings() valid = false }
+    if text.StartsWith(message, "libudev") return read
+    const parts = texts.Split(message, 0)
+    if parts.Len() < 2 || !text.Contains(parts.At(0), "@") return read
+    var index = 1
+    while index < parts.Len() {
+        const halves = texts.Cut(parts.At(index), "=")
+        index += 1
+        if halves.Found {
+            read.event.Set(halves.Before, halves.After)
+        }
+    }
+    read.valid = read.event.Get("ACTION") != "" && read.event.Get("DEVPATH") != ""
+    read
+}
+
+fn listening(path String, packets bool) Result<i32, linux.Error> {
+    if packets return linux.ListenLocalPackets(path)
+    linux.ListenLocal(path)
+}
+
+// Listens at a path nobody but root may connect to.
+fn listenAt(path String, packets bool) i32 {
+    // The directory and an old socket may be there already.
+    discard sysfiles.MakeDirectories(sysfiles.Parent(path))
+    // As above.
+    discard fs.RemoveFile(path)
+    const descriptor = listening(path, packets) else error {
+        log("socket " + path + ": " + linux.Describe(error))
+        return -1
+    }
+    // A socket that keeps its mode is still only reachable by root on a
+    // system whose /run belongs to root.
+    discard linux.ChangeMode(path, 384)
+    descriptor
+}
+
+fn reply(connection i32, answer String) void {
+    // A client that went away needs no answer.
+    discard linux.WriteSome(connection, bytes.FromText(answer + "\n"))
+    linux.CloseDescriptor(connection)
+}
+
+// The daemon as it runs: the manager, what it waits on, and the clients
+// that wait for the events to settle.
+struct daemon {
+    manager devd.Manager
+    kernel i32
+    // Lists the clients that wait for quiet, as `descriptor deadline`.
+    waiting texts.List
+}
+
+fn kernelSeqnum(sys String) u64 {
+    const content = fs.ReadTextSync(sys + "/kernel/uevent_seqnum", 4096) else {
+        return 0
+    }
+    const number = parse.U64(texts.Trim(content)) else {
+        return 0
+    }
+    number
+}
+
+methods daemon {
+    // Handles every event the kernel has sent so far.
+    fn drain(&self) void {
+        var more = true
+        while more {
+            const next = linux.NextUevent(self.kernel)
+            match next {
+                Err(error): {
+                    more = false
+                }
+                Ok(message): {
+                    const read = parseEvent(message)
+                    if read.valid {
+                        const handled = self.manager.Process(read.event)
+                        match handled {
+                            Ok: {}
+                            Err(reason): log(read.event.Get("DEVPATH") + ": " + reason)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Reports whether every event the kernel sent was handled.
+    fn quiet(self) bool {
+        const last = self.manager.LastSeq
+        last == 0 || last >= kernelSeqnum(self.manager.Sys)
+    }
+
+    // Answers the clients that wait for quiet, when there is quiet or
+    // their time is over.
+    fn settle(&self) void {
+        const now = linux.MonotonicMicroseconds()
+        const calm = self.quiet()
+        var kept = texts.NewList()
+        var index = 0
+        while index < self.waiting.Len() {
+            const entry = self.waiting.At(index)
+            index += 1
+            const halves = texts.Cut(entry, " ")
+            const connection = parse.I32(halves.Before) else {
+                continue
+            }
+            const deadline = parse.U64(halves.After) else {
+                continue
+            }
+            if calm {
+                reply(connection, "ok")
+                continue
+            }
+            if now >= deadline {
+                reply(connection, "timeout")
+                continue
+            }
+            kept.Append(text.Copy(entry))
+        }
+        self.waiting = kept
+    }
+
+    // Carries out what a client asked on the control socket.
+    fn command(&self, connection i32, line String) void {
+        const fields = texts.Fields(line)
+        if fields.Len() == 0 {
+            linux.CloseDescriptor(connection)
+            return
+        }
+        const verb = fields.At(0)
+        if verb == "settle" {
+            var seconds u64 = 120
+            if fields.Len() > 1 {
+                const asked = parse.U64(fields.At(1))
+                match asked {
+                    Ok(number): {
+                        seconds = number
+                    }
+                    Err(error): {}
+                }
+            }
+            const deadline = linux.MonotonicMicroseconds() + seconds * 1000000
+            self.waiting.Append(format.I32(connection) + " " + format.U64(deadline))
+            return
+        }
+        if verb == "reload" {
+            self.manager.Rules = devd.LoadDirs(devd.DefaultDirs())
+            reply(connection, "ok")
+            return
+        }
+        if verb == "trigger" {
+            var wanted = "change"
+            if fields.Len() > 1 {
+                wanted = fields.At(1)
+            }
+            reply(connection, "ok " + format.I32(devd.Trigger(self.manager.Sys, wanted)))
+            return
+        }
+        if verb == "ping" {
+            reply(connection, "ok")
+            return
+        }
+        reply(connection, "error unknown command")
+    }
+
+    // Takes the clients that connected to the control socket and reads
+    // the one line each of them sent.
+    fn serve(&self, listener i32) void {
+        var more = true
+        while more {
+            const accepted = linux.Accept(listener)
+            match accepted {
+                Err(error): {
+                    more = false
+                }
+                Ok(client): {
+                    const data = linux.ReadSome(client.Descriptor, 4096)
+                    match data {
+                        Err(error): linux.CloseDescriptor(client.Descriptor)
+                        Ok(sent): {
+                            const line = sent.Text()
+                            match line {
+                                Ok(content): self.command(client.Descriptor, content)
+                                Err(error): linux.CloseDescriptor(client.Descriptor)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Accepts whoever connects to the socket libudev clients look for and
+// hangs up: the socket only has to be there.
+fn hangUp(listener i32) void {
+    var more = true
+    while more {
+        const accepted = linux.Accept(listener)
+        match accepted {
+            Err(error): {
+                more = false
+            }
+            Ok(client): linux.CloseDescriptor(client.Descriptor)
+        }
+    }
+}
+
+fn wantsColdplug(arguments [String]) bool {
+    var wanted = true
+    for argument in arguments {
+        const name = texts.Replace(argument, "--", "-")
+        if name == "-coldplug=false" || name == "-coldplug=0" {
+            wanted = false
+        }
+    }
+    wanted
+}
+
+fn fatal(message String) i32 {
+    log(message)
+    1
+}
+
+fn main(arguments [String]) i32 {
+    var manager = devd.NewManager()
+    manager.Rules = devd.LoadDirs(devd.DefaultDirs())
+    if manager.Rules.Skipped.Len() > 0 {
+        log("some rules were skipped: " + texts.Join(manager.Rules.Skipped, "; "))
+    }
+    const kernel = linux.ListenUevents() else error {
+        return fatal("kernel events: " + linux.Describe(error))
+    }
+    const sender = linux.UeventSender() else error {
+        return fatal("announcing devices: " + linux.Describe(error))
+    }
+    manager.Sender = sender
+    const signals = linux.WatchSignals("15 2 1") else error {
+        return fatal("signals: " + linux.Describe(error))
+    }
+    const poller = linux.NewPoller() else error {
+        return fatal("waiting: " + linux.Describe(error))
+    }
+    const control = listenAt(controlSocket(), false)
+    const udev = listenAt(udevControl(), true)
+    // A descriptor that cannot be watched is simply never reported.
+    discard poller.Watch(kernel, 1)
+    // As above.
+    discard poller.Watch(signals, 4)
+    if control >= 0 {
+        // As above.
+        discard poller.Watch(control, 2)
+    }
+    if udev >= 0 {
+        // As above.
+        discard poller.Watch(udev, 3)
+    }
+    var running = daemon { manager = manager kernel = kernel waiting = texts.NewList() }
+    if wantsColdplug(arguments) {
+        log("replayed " + format.I32(devd.Trigger(running.manager.Sys, "add")) + " devices")
+    }
+    while true {
+        var patience i64 = -1
+        if running.waiting.Len() > 0 {
+            patience = 20
+        }
+        const ready = poller.Wait(patience) else {
+            continue
+        }
+        if !ready.TimedOut && ready.Token == 1 {
+            running.drain()
+        }
+        if !ready.TimedOut && ready.Token == 2 {
+            running.serve(control)
+        }
+        if !ready.TimedOut && ready.Token == 3 {
+            hangUp(udev)
+        }
+        if !ready.TimedOut && ready.Token == 4 {
+            const arrived = linux.NextSignal(signals) else {
+                continue
+            }
+            if arrived.Number != 1 {
+                // The socket goes away with the daemon.
+                discard fs.RemoveFile(udevControl())
+                return 0
+            }
+            running.manager.Rules = devd.LoadDirs(devd.DefaultDirs())
+        }
+        running.settle()
+    }
+    0
+}

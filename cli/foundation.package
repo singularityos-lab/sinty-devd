@@ -1,0 +1,9 @@
+format foundation.package/v1
+name sinty.devadm
+version 1.0.0
+language 1
+source src
+dependency sinty.devd 1.0.0 path ../core
+dependency linux ^0.1.16 registry foundation
+dependency sysfiles ^0.1.1 registry foundation
+dependency texts ^0.1.2 registry foundation
