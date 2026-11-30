@@ -15,24 +15,17 @@ struct evaluation {
     replaceWhite bool
 }
 
+// Returns the letter a long format name stands for, or 0 for a name
+// that is not one.
 fn longCode(name String) u64 {
-    if name == "devnode" || name == "tempnode" return 78
-    if name == "attr" || name == "sysfs" return 115
-    if name == "env" return 69
-    if name == "kernel" return 107
-    if name == "number" return 110
-    if name == "driver" return 100
-    if name == "devpath" return 112
-    if name == "id" return 98
-    if name == "major" return 77
-    if name == "minor" return 109
-    if name == "result" return 99
-    if name == "parent" return 80
-    if name == "name" return 68
-    if name == "links" return 76
-    if name == "root" return 114
-    if name == "sys" return 83
-    0
+    const known = " devnode=N tempnode=N attr=s sysfs=s env=E kernel=k number=n driver=d " +
+        "devpath=p id=b major=M minor=m result=c parent=P name=D links=L root=r sys=S "
+    if name == "" return 0
+    const at = text.Find(known, " " + name + "=")
+    match at {
+        None: 0
+        Some(found): texts.ByteAt(known, found + text.ByteLen(name) + 2)
+    }
 }
 
 fn withoutDev(node String) String {
@@ -105,25 +98,53 @@ methods evaluation {
         withoutDev(device.chainNodes.At(1))
     }
 
+    // Returns what a format code that names a field of the device
+    // stands for; `found` is false for any other code.
+    fn field(self, device Device, code u64) sysValue {
+        var value = ""
+        var found = true
+        if code == 107 {
+            value = text.Copy(device.SysName)
+        }
+        if code == 110 {
+            value = device.SysNum()
+        }
+        if code == 100 {
+            value = text.Copy(device.Driver)
+        }
+        if code == 112 {
+            value = text.Copy(device.DevPath)
+        }
+        if code == 77 {
+            value = numberText(device.Major)
+        }
+        if code == 109 {
+            value = numberText(device.Minor)
+        }
+        if code == 78 {
+            value = text.Copy(device.DevNode)
+        }
+        if code == 83 {
+            value = text.Copy(device.Sys)
+        }
+        const known = " 107 110 100 112 77 109 78 83 "
+        found = text.Contains(known, " " + format.U64(code) + " ")
+        sysValue { value = value found = found }
+    }
+
     // Returns what a format code stands for.
     fn expand(self, &device Device, code u64, argument String) String {
-        if code == 107 return text.Copy(device.SysName)
-        if code == 110 return device.SysNum()
-        if code == 100 return text.Copy(device.Driver)
-        if code == 112 return text.Copy(device.DevPath)
+        const plainField = self.field(device, code)
+        if plainField.found return text.Copy(plainField.value)
         if code == 98 return self.nearestBus(&device)
-        if code == 77 return numberText(device.Major)
-        if code == 109 return numberText(device.Minor)
         if code == 99 return self.resultField(argument)
         if code == 80 return self.parentNode(&device)
-        if code == 78 return text.Copy(device.DevNode)
         if code == 68 {
             if self.out.Name != "" return text.Copy(self.out.Name)
             return withoutDev(device.DevNode)
         }
         if code == 76 return self.links(device)
         if code == 114 return "/dev"
-        if code == 83 return text.Copy(device.Sys)
         if code == 69 return device.Props.Get(argument)
         if code == 115 return self.attributeOf(&device, argument)
         "%" + texts.FromCode(code)
@@ -132,64 +153,82 @@ methods evaluation {
     // Replaces the `%x`, `%x{argument}` and `$name{argument}` codes of
     // a value with what they stand for on the device.
     fn format(self, &device Device, value String) String {
-        if !text.Contains(value, "%") && !text.Contains(value, "$") return text.Copy(value)
+        if plain(value) return text.Copy(value)
         var out = ""
         const size = text.ByteLen(value)
         var index u64 = 0
         while index < size {
-            const mark = texts.ByteAt(value, index)
-            if mark != 37 && mark != 36 {
-                out += texts.Slice(value, index, index + 1)
-                index += 1
+            const read = pieceAt(value, index)
+            index = read.next
+            if read.code == 0 {
+                out += read.literal
                 continue
             }
-            if index + 1 < size && texts.ByteAt(value, index + 1) == mark {
-                out += texts.Slice(value, index, index + 1)
-                index += 2
-                continue
-            }
-            var code u64 = 0
-            if mark == 36 {
-                var end = index + 1
-                while end < size && texts.ByteAt(value, end) >= 97 && texts.ByteAt(value, end) <= 122 {
-                    end += 1
-                }
-                code = longCode(texts.Slice(value, index + 1, end))
-                if code == 0 {
-                    out += "$"
-                    index += 1
-                    continue
-                }
-                index = end - 1
-            } else {
-                if index + 1 >= size {
-                    out += "%"
-                    index += 1
-                    continue
-                }
-                code = texts.ByteAt(value, index + 1)
-                index += 1
-            }
-            var argument = ""
-            if index + 1 < size && texts.ByteAt(value, index + 1) == 123 {
-                const closing = text.Find(texts.Slice(value, index + 1, size), "}")
-                match closing {
-                    None: {}
-                    Some(end): {
-                        if end > 0 {
-                            argument = texts.Slice(value, index + 2, index + 1 + end)
-                            index += end + 1
-                        }
-                    }
-                }
-            }
-            var expanded = self.expand(&device, code, argument)
+            var expanded = self.expand(&device, read.code, read.argument)
             if self.replaceWhite {
                 expanded = texts.Join(texts.Fields(expanded), "_")
             }
             out += expanded
-            index += 1
         }
         out
     }
+}
+
+// One step through a value: a format code with its argument, or the
+// text that stands for itself, and where the value goes on.
+struct piece {
+    code u64
+    argument String
+    literal String
+    next u64
+}
+
+fn literalPiece(value String, from u64, next u64) piece {
+    piece { code = 0 argument = "" literal = texts.Slice(value, from, from + 1) next = next }
+}
+
+fn lowerRun(value String, from u64) u64 {
+    var end = from
+    while end < text.ByteLen(value) {
+        const code = texts.ByteAt(value, end)
+        if code < 97 || code > 122 break
+        end += 1
+    }
+    end
+}
+
+// Reads the `{argument}` that may follow a format code at a position.
+fn withArgument(value String, code u64, last u64) piece {
+    const size = text.ByteLen(value)
+    var read = piece { code = code argument = "" literal = "" next = last + 1 }
+    if last + 1 >= size || texts.ByteAt(value, last + 1) != 123 return read
+    const closing = text.Find(texts.Slice(value, last + 1, size), "}")
+    match closing {
+        None: read
+        Some(end): {
+            if end > 0 {
+                read.argument = texts.Slice(value, last + 2, last + 1 + end)
+                read.next = last + end + 2
+            }
+            read
+        }
+    }
+}
+
+// Reads what starts at a position of a value.
+fn pieceAt(value String, index u64) piece {
+    const size = text.ByteLen(value)
+    const mark = texts.ByteAt(value, index)
+    if mark != 37 && mark != 36 return literalPiece(value, index, index + 1)
+    if index + 1 < size && texts.ByteAt(value, index + 1) == mark {
+        return literalPiece(value, index, index + 2)
+    }
+    if mark == 36 {
+        const end = lowerRun(value, index + 1)
+        const code = longCode(texts.Slice(value, index + 1, end))
+        if code == 0 return literalPiece(value, index, index + 1)
+        return withArgument(value, code, end - 1)
+    }
+    if index + 1 >= size return literalPiece(value, index, index + 1)
+    withArgument(value, texts.ByteAt(value, index + 1), index + 1)
 }

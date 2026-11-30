@@ -164,6 +164,35 @@ methods evaluation {
         false
     }
 
+    // Checks one token about the devices above against the device at a
+    // position of the chain.
+    fn holdsAbove(&self, &device Device, position i32, one term) bool {
+        if one.code == 71 {
+            const tagged = position == 0 && device.hasTag(self.format(&device, one.value))
+            return (one.op == 0) == tagged
+        }
+        var value = ""
+        var exists = true
+        if one.code == 75 {
+            value = device.chainNames.At(position)
+        }
+        if one.code == 85 {
+            value = device.chainSubsystems.At(position)
+        }
+        if one.code == 68 {
+            value = device.chainDrivers.At(position)
+        }
+        if one.code == 82 {
+            const read = device.AttrAt(position, one.braced)
+            value = text.Copy(read.value)
+            exists = read.found
+        }
+        if !exists return one.op != 0
+        compare(one.op, value, self.format(&device, one.value))
+    }
+
+    // Checks the tokens of a rule that look at the devices above this
+    // one: all of them must hold on one and the same device.
     fn matchParent(&self, rules Rules, first i64, count i64, &device Device) bool {
         if self.parentCannot(rules, first, count, &device) return false
         var position = 0
@@ -174,39 +203,7 @@ methods evaluation {
                 const at = first + offset
                 offset += 1
                 if !parentCode(codeAt(rules, at)) continue
-                const one = termAt(rules, at)
-                if one.code == 71 {
-                    const tagged = position == 0 && device.hasTag(self.format(&device, one.value))
-                    if (one.op == 0) != tagged {
-                        ok = false
-                    }
-                    continue
-                }
-                var value = ""
-                var exists = true
-                if one.code == 75 {
-                    value = device.chainNames.At(position)
-                }
-                if one.code == 85 {
-                    value = device.chainSubsystems.At(position)
-                }
-                if one.code == 68 {
-                    value = device.chainDrivers.At(position)
-                }
-                if one.code == 82 {
-                    const read = device.AttrAt(position, one.braced)
-                    value = text.Copy(read.value)
-                    exists = read.found
-                }
-                if !exists {
-                    if one.op == 0 {
-                        ok = false
-                    }
-                    continue
-                }
-                if !compare(one.op, value, self.format(&device, one.value)) {
-                    ok = false
-                }
+                ok = self.holdsAbove(&device, position, termAt(rules, at))
             }
             if ok return true
             position += 1

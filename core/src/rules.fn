@@ -156,7 +156,10 @@ fn keyCode(key String) String {
     const at = text.Find(known, " " + key + "=")
     match at {
         None: "?"
-        Some(found): texts.Slice(known, found + text.ByteLen(key) + 2, found + text.ByteLen(key) + 3)
+        Some(found): {
+            const letter = found + text.ByteLen(key) + 2
+            texts.Slice(known, letter, letter + 1)
+        }
     }
 }
 

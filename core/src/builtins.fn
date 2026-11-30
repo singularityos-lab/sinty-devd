@@ -5,7 +5,11 @@ import std.text
 import sysfiles
 import texts
 
-extern c fn hwdbLookupNative(path String, key String, &code i32) String as devd_hwdb_lookup
+extern c fn hwdbLookupNative(
+    path String,
+    key String,
+    &code i32
+) String as devd_hwdb_lookup
 extern c fn axisSizeNative(node String, axis u32) i32 as devd_axis_size
 extern c fn keyboardNative(
     node String,
@@ -40,7 +44,9 @@ fn readTrim(path String) String {
 
 fn hexByte(code u64) String {
     const digits = "0123456789abcdef"
-    texts.Slice(digits, code >> 4, (code >> 4) + 1) + texts.Slice(digits, code & 15, (code & 15) + 1)
+    const high = code >> 4
+    const low = code & 15
+    texts.Slice(digits, high, high + 1) + texts.Slice(digits, low, low + 1)
 }
 
 // Writes a text of the kernel the way the `_ENC` properties carry one:
@@ -100,6 +106,15 @@ fn afterPrefix(value String, prefix String) String {
     texts.Slice(value, text.ByteLen(prefix), text.ByteLen(value))
 }
 
+// Returns the modalias of one device of the chain: its attribute, or
+// the property the kernel gave it.
+fn modaliasAt(&device Device, position i32) String {
+    const read = device.AttrAt(position, "modalias")
+    if read.found && read.value != "" return text.Copy(read.value)
+    if position == 0 return device.Props.Get("MODALIAS")
+    chainProps(device, position).Get("MODALIAS")
+}
+
 // Finds the modalias the database is asked about: the one of the
 // nearest device, of a subsystem when one is given.
 fn modaliasOf(&device Device, subsystem String) String {
@@ -107,16 +122,8 @@ fn modaliasOf(&device Device, subsystem String) String {
     while position < device.Depth() {
         const fits = subsystem == "" || device.chainSubsystems.At(position) == subsystem
         if fits {
-            const read = device.AttrAt(position, "modalias")
-            if read.found && read.value != "" return text.Copy(read.value)
-            if position == 0 && device.Props.Get("MODALIAS") != "" {
-                return device.Props.Get("MODALIAS")
-            }
-            if position > 0 {
-                const above = chainProps(device, position).Get("MODALIAS")
-                if above != "" return above
-            }
-            if subsystem != "" return ""
+            const modalias = modaliasAt(&device, position)
+            if modalias != "" || subsystem != "" return modalias
         }
         position += 1
     }

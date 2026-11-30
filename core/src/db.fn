@@ -200,14 +200,18 @@ fn importLines(&device Device, content String) void {
     }
 }
 
+fn quoteByte(code u64) bool {
+    code == 34 || code == 39
+}
+
 // Drops the quotes a value starts and ends with, however many.
 fn unquotedEnds(value String) String {
     var start u64 = 0
     var end = text.ByteLen(value)
-    while start < end && (texts.ByteAt(value, start) == 34 || texts.ByteAt(value, start) == 39) {
+    while start < end && quoteByte(texts.ByteAt(value, start)) {
         start += 1
     }
-    while end > start && (texts.ByteAt(value, end - 1) == 34 || texts.ByteAt(value, end - 1) == 39) {
+    while end > start && quoteByte(texts.ByteAt(value, end - 1)) {
         end -= 1
     }
     texts.Slice(value, start, end)
