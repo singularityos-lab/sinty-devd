@@ -55,13 +55,17 @@ keep working.
 
 ## Compatibility
 
-The builtins and the rules engine are checked against a running systemd udev:
-the tests compare, device by device, the database a real system produced with
-the one `sinty-devd` computes from the same sysfs, rules and hardware database.
+The tests read the rules and match the patterns of `core/testdata`. The rules
+engine, the builtins and the handling of events can also be checked against a
+copy of the `/sys` of a real machine, with its rules and its hardware database:
+the tests then compare what `sinty-devd` decides for every device with a
+reference kept in a file.
 
-    SINTY_DEVD_HOST_DB=/path/to/copy/of/run/udev/data \
-    SINTY_DEVD_HOST_RULES=/path/to/rules.d \
-    SINTY_DEVD_HWDB=/path/to/hwdb.bin \
+    DEVD_SNAPSHOT_SYS=/path/to/copy/of/sys \
+    DEVD_SNAPSHOT_RULES=/path/to/rules.d \
+    DEVD_SNAPSHOT_HWDB=/path/to/hwdb.bin \
+    DEVD_SNAPSHOT_REFERENCE=/path/to/rules-reference.txt \
+    DEVD_PROCESS_REFERENCE=/path/to/database-reference.txt \
     make test
 
 ## Build
