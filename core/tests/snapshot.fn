@@ -103,6 +103,12 @@ test "the rules of a system decide for a snapshot of its devices as the referenc
     const rules = LoadDirs(texts.Split(directory, 58))
     var host = NewHost()
     host.Dry = true
+    const database = configured("DEVD_SNAPSHOT_HWDB")
+    if database != "" {
+        host.Dry = false
+        host.Pure = true
+        host.HWDB = text.Copy(database)
+    }
     host.Run = scratch() + "/devd-empty-db"
     var paths = texts.NewList()
     collectDevices(sys, "/devices", &paths)

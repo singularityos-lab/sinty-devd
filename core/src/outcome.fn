@@ -66,6 +66,9 @@ struct Host {
     // Makes every builtin and every program fail, for rules that are
     // tried without touching the system.
     Dry bool
+    // Leaves out the builtins that load modules, probe disks or change
+    // an input device, and every program.
+    Pure bool
 }
 
 // Describes the surroundings of a running system.
@@ -76,6 +79,7 @@ fn NewHost() Host {
         Timeout = 30000
         HWDB = ""
         Dry = false
+        Pure = false
     }
 }
 
@@ -86,6 +90,7 @@ fn copyHost(host Host) Host {
         Timeout = host.Timeout
         HWDB = text.Copy(host.HWDB)
         Dry = host.Dry
+        Pure = host.Pure
     }
 }
 

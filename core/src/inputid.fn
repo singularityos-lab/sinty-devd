@@ -1,0 +1,225 @@
+package sinty.devd
+
+import std.format
+import std.text
+import sysfiles
+import texts
+
+// The capabilities of an input device: words of sixty-four bits as the
+// kernel prints them, the lowest bits in the last word.
+struct bitmap {
+    words texts.List
+
+    // Reports whether a bit is set.
+    fn has(self, bit i64) bool {
+        const count = self.words.Len()
+        const word = index32(bit / 64)
+        if word >= count return false
+        const value = hexWord(self.words.At(count - 1 - word))
+        ((value >> offset64(bit % 64)) & 1) == 1
+    }
+
+    // Reports whether any bit from one to another, both counted, is set.
+    fn any(self, from i64, to i64) bool {
+        var bit = from
+        while bit <= to {
+            if self.has(bit) return true
+            bit += 1
+        }
+        false
+    }
+
+    // Returns the lowest word.
+    fn low(self) u64 {
+        const count = self.words.Len()
+        if count == 0 return 0
+        hexWord(self.words.At(count - 1))
+    }
+}
+
+fn hexWord(value String) u64 {
+    const size = text.ByteLen(value)
+    if size == 0 || size > 16 return 0
+    var out u64 = 0
+    var index u64 = 0
+    while index < size {
+        const code = texts.ByteAt(value, index)
+        var digit u64 = 16
+        if code >= 48 && code <= 57 {
+            digit = code - 48
+        }
+        if code >= 97 && code <= 102 {
+            digit = code - 87
+        }
+        if code >= 65 && code <= 70 {
+            digit = code - 55
+        }
+        if digit == 16 return 0
+        out = (out << 4) | digit
+        index += 1
+    }
+    out
+}
+
+fn capability(&device Device, position i32, name String) bitmap {
+    bitmap { words = texts.Fields(valueAt(&device, position, name)) }
+}
+
+// What the kernel says an input device can do.
+struct abilities {
+    ev bitmap
+    abs bitmap
+    rel bitmap
+    key bitmap
+    props bitmap
+}
+
+fn joystickLike(can abilities) bool {
+    if can.key.any(288, 319) || can.key.any(704, 743) || can.key.any(544, 547) return true
+    can.abs.any(3, 10)
+}
+
+// Tells what kind of pointer a device is and reports whether it is one.
+fn testPointers(can abilities, &props sysfiles.Settings) bool {
+    const hasKeys = can.ev.has(1)
+    const hasAbs = can.abs.has(0) && can.abs.has(1)
+    if can.props.has(6) || (!hasKeys && hasAbs && can.abs.has(2)) {
+        props.Set("ID_INPUT_ACCELEROMETER", "1")
+        return true
+    }
+    const stylusOrPen = can.key.has(331) || can.key.has(320)
+    const fingerNoPen = can.key.has(325) && !can.key.has(320)
+    const mouseButton = can.key.any(272, 287)
+    const relative = can.ev.has(2) && can.rel.has(0) && can.rel.has(1)
+    var multitouch = can.abs.has(53) && can.abs.has(54)
+    if multitouch && can.abs.has(47) && can.abs.has(46) {
+        multitouch = false
+    }
+    const direct = can.props.has(1)
+    const touch = can.key.has(330)
+    const padButtons = can.key.has(256) && can.key.has(257) && !touch
+    const wheel = can.abs.has(8) || can.key.has(336)
+    const joystick = joystickLike(can)
+    var kind = ""
+    if hasAbs {
+        kind = absoluteKind(stylusOrPen, fingerNoPen && !direct, mouseButton, touch || direct)
+        if kind == "" && joystick {
+            kind = "JOYSTICK"
+        }
+    }
+    if !hasAbs && joystick {
+        kind = "JOYSTICK"
+    }
+    if kind != "" {
+        props.Set("ID_INPUT_" + kind, "1")
+    }
+    if multitouch {
+        const touched = absoluteKind(stylusOrPen, fingerNoPen && !direct, false, touch || direct)
+        if touched != "" {
+            props.Set("ID_INPUT_" + touched, "1")
+        }
+    }
+    if padButtons && wheel && !relative {
+        props.Set("ID_INPUT_TABLET", "1")
+        props.Set("ID_INPUT_TABLET_PAD", "1")
+    }
+    if mouseButton && relative {
+        if can.props.has(5) {
+            props.Set("ID_INPUT_POINTINGSTICK", "1")
+        }
+        props.Set("ID_INPUT_MOUSE", "1")
+    }
+    const other = props.Get("ID_INPUT_TOUCHPAD") == "1" || props.Get("ID_INPUT_MOUSE") == "1"
+    if props.Get("ID_INPUT_JOYSTICK") == "1" && other {
+        props.Unset("ID_INPUT_JOYSTICK")
+    }
+    isPointer(props)
+}
+
+fn absoluteKind(tablet bool, touchpad bool, mouse bool, screen bool) String {
+    if tablet return "TABLET"
+    if touchpad return "TOUCHPAD"
+    if mouse return "MOUSE"
+    if screen return "TOUCHSCREEN"
+    ""
+}
+
+fn isPointer(props sysfiles.Settings) bool {
+    const kinds = texts.Fields(
+        "TABLET TOUCHPAD MOUSE TOUCHSCREEN JOYSTICK POINTINGSTICK TABLET_PAD"
+    )
+    var index = 0
+    while index < kinds.Len() {
+        if props.Get("ID_INPUT_" + kinds.At(index)) == "1" return true
+        index += 1
+    }
+    false
+}
+
+// Tells whether a device has keys, and whether it is a whole keyboard.
+fn testKey(can abilities, &props sysfiles.Settings) bool {
+    if !can.ev.has(1) return false
+    const some = can.key.any(1, 255) || can.key.any(352, 543) || can.key.any(744, 767)
+    if some {
+        props.Set("ID_INPUT_KEY", "1")
+    }
+    if can.key.words.Len() > 0 && (can.key.low() & 4294967294) == 4294967294 {
+        props.Set("ID_INPUT_KEYBOARD", "1")
+        return true
+    }
+    some
+}
+
+fn sized(props sysfiles.Settings) bool {
+    const kinds = texts.Fields("TOUCHPAD TABLET TOUCHSCREEN")
+    var index = 0
+    while index < kinds.Len() {
+        if props.Get("ID_INPUT_" + kinds.At(index)) == "1" return true
+        index += 1
+    }
+    false
+}
+
+// Tells what kind of input device this is: keys, a pointer, a touch
+// surface, a switch.
+fn inputID(&device Device) finding {
+    var props = sysfiles.NoSettings()
+    props.Set("ID_INPUT", "1")
+    var input = -1
+    var position = 0
+    while position < device.Depth() && input < 0 {
+        if device.AttrAt(position, "capabilities/ev").found {
+            input = position
+        }
+        position += 1
+    }
+    if input < 0 return found($props)
+    const can = abilities {
+        ev = capability(&device, input, "capabilities/ev")
+        abs = capability(&device, input, "capabilities/abs")
+        rel = capability(&device, input, "capabilities/rel")
+        key = capability(&device, input, "capabilities/key")
+        props = capability(&device, input, "properties")
+    }
+    const pointer = testPointers(can, &props)
+    const keys = testKey(can, &props)
+    const wheel = can.rel.has(8) || can.rel.has(6)
+    if !pointer && !keys && can.ev.has(2) && wheel {
+        props.Set("ID_INPUT_KEY", "1")
+    }
+    if can.ev.has(5) {
+        props.Set("ID_INPUT_SWITCH", "1")
+    }
+    const node = device.DevNode != "" && text.StartsWith(device.SysName, "event")
+    if node && sized(props) {
+        const width = axisSizeNative(device.DevNode, 0)
+        if width >= 0 {
+            props.Set("ID_INPUT_WIDTH_MM", format.I32(width))
+        }
+        const height = axisSizeNative(device.DevNode, 1)
+        if height >= 0 {
+            props.Set("ID_INPUT_HEIGHT_MM", format.I32(height))
+        }
+    }
+    found($props)
+}

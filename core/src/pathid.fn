@@ -1,0 +1,188 @@
+package sinty.devd
+
+import std.text
+import sysfiles
+import texts
+
+fn afterDash(name String) String {
+    const halves = texts.Cut(name, "-")
+    if halves.Found return text.Copy(halves.After)
+    text.Copy(name)
+}
+
+// Writes a path with an underscore for every character that is not a
+// letter, a digit or a hyphen.
+fn pathTag(path String) String {
+    var out = ""
+    const size = text.ByteLen(path)
+    var index u64 = 0
+    while index < size {
+        const rune = texts.RuneAt(path, index)
+        const code = rune.Code
+        const digit = code >= 48 && code <= 57
+        const letter = (code >= 97 && code <= 122) || (code >= 65 && code <= 90)
+        if digit || letter || code == 45 {
+            out += texts.Slice(path, index, index + 1)
+        } else {
+            out += "_"
+        }
+        index += rune.Width
+    }
+    out
+}
+
+// Names the port a disk hangs on: the ATA port, or the SCSI address
+// without its host.
+fn scsiSegment(&device Device, from i32) String {
+    var position = from
+    while position < device.Depth() {
+        const name = device.chainNames.At(position)
+        const subsystem = device.chainSubsystems.At(position)
+        if text.StartsWith(name, "ata") && subsystem == "" {
+            const directory = device.Sys + device.chainPaths.At(position)
+            const port = readTrim(directory + "/ata_port/" + name + "/port_no")
+            if port != "" return "ata-" + port
+            return "ata-" + afterPrefix(name, "ata")
+        }
+        if subsystem == "ata_port" {
+            const port = device.AttrAt(position, "port_no")
+            if port.found return "ata-" + port.value
+        }
+        position += 1
+    }
+    const fields = texts.Split(device.chainNames.At(from), 58)
+    if fields.Len() != 4 return ""
+    "scsi-" + fields.At(1) + ":" + fields.At(2) + ":" + fields.At(3)
+}
+
+fn nvmeNamespace(&device Device) String {
+    var disk = 0
+    if device.DevType == "partition" {
+        disk = 1
+    }
+    if disk >= device.Depth() return ""
+    const read = device.AttrAt(disk, "nsid")
+    if !read.found return ""
+    text.Copy(read.value)
+}
+
+// The path of a device as it is put together, nearest part last.
+struct route {
+    parts String
+    withRevision String
+    revision String
+    supported bool
+
+    fn prepend(&self, segment String) void {
+        self.parts = joined(segment, self.parts)
+        self.withRevision = joined(segment, self.withRevision)
+    }
+}
+
+fn joined(segment String, rest String) String {
+    if rest == "" return text.Copy(segment)
+    segment + "-" + rest
+}
+
+// Skips the devices above a position that are of the same subsystem,
+// and returns the last of them.
+fn lastOf(&device Device, position i32, subsystem String) i32 {
+    var at = position
+    while at + 1 < device.Depth() && device.chainSubsystems.At(at + 1) == subsystem {
+        at += 1
+    }
+    at
+}
+
+fn lastScsi(&device Device, position i32) i32 {
+    var at = position
+    while at + 1 < device.Depth() {
+        const above = device.chainSubsystems.At(at + 1)
+        if above != "scsi" && above != "" break
+        at += 1
+    }
+    at
+}
+
+fn usbStep(&device Device, position i32, &way route) i32 {
+    if device.chainTypes.At(position) != "usb_interface" return position
+    const port = afterDash(device.chainNames.At(position))
+    way.parts = joined("usb-0:" + port, way.parts)
+    if position + 1 < device.Depth() {
+        const version = device.AttrAt(position + 1, "version")
+        const halves = texts.Cut(texts.Trim(version.value), ".")
+        const major = text.Copy(halves.Before)
+        if version.found && major != "" {
+            way.revision = text.Copy(major)
+        }
+    }
+    way.withRevision = joined("usbv" + way.revision + "-0:" + port, way.withRevision)
+    way.supported = true
+    lastOf(&device, position, "usb")
+}
+
+fn storageStep(&device Device, position i32, &way route) i32 {
+    const subsystem = device.chainSubsystems.At(position)
+    if subsystem == "nvme" {
+        const disk = device.Subsystem == "block" && position == 1
+        if disk || (position == 2 && device.DevType == "partition") {
+            const namespace = nvmeNamespace(&device)
+            if namespace != "" {
+                way.prepend("nvme-" + namespace)
+            }
+        }
+        way.supported = true
+        return position
+    }
+    if device.chainTypes.At(position) != "scsi_device" return position
+    const segment = scsiSegment(&device, position)
+    if segment != "" {
+        way.prepend(segment)
+        way.supported = true
+    }
+    lastScsi(&device, position)
+}
+
+// Takes one device of the chain into the path and returns the last
+// position it covered.
+fn pathStep(&device Device, position i32, &way route) i32 {
+    const subsystem = device.chainSubsystems.At(position)
+    const name = device.chainNames.At(position)
+    if subsystem == "usb" return usbStep(&device, position, &way)
+    if subsystem == "nvme" || subsystem == "scsi" return storageStep(&device, position, &way)
+    if subsystem == "pci" || subsystem == "platform" || subsystem == "acpi" {
+        way.prepend(subsystem + "-" + name)
+        way.supported = true
+        return lastOf(&device, position, subsystem)
+    }
+    if subsystem == "serio" {
+        var above = NewDevice(device.Sys, device.chainPaths.At(position))
+        way.prepend("serio-" + above.SysNum())
+    }
+    if subsystem == "virtio" {
+        way.supported = true
+    }
+    if subsystem == "xen" {
+        way.prepend("xen-" + name)
+        way.supported = true
+    }
+    position
+}
+
+// Names where a device is plugged in: the buses and ports from the
+// machine down to it.
+fn pathID(&device Device) finding {
+    var way = route { parts = "" withRevision = "" revision = "" supported = false }
+    var position = 0
+    while position < device.Depth() {
+        position = pathStep(&device, position, &way) + 1
+    }
+    if way.parts == "" || !way.supported return nothing()
+    var props = sysfiles.NoSettings()
+    props.Set("ID_PATH", way.parts)
+    props.Set("ID_PATH_TAG", pathTag(way.parts))
+    if way.revision != "" {
+        props.Set("ID_PATH_WITH_USB_REVISION", way.withRevision)
+    }
+    found($props)
+}

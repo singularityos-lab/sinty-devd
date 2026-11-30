@@ -102,7 +102,7 @@ struct printed {
 
 fn runProgram(host Host, command String, device Device) printed {
     const arguments = SplitArgs(command)
-    if host.Dry || arguments.Len() == 0 return printed { output = "" ok = false }
+    if host.Dry || host.Pure || arguments.Len() == 0 return printed { output = "" ok = false }
     var program = arguments.At(0)
     if !text.StartsWith(program, "/") {
         program = host.HelperDir + "/" + program

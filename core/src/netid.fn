@@ -1,0 +1,220 @@
+package sinty.devd
+
+import std.format
+import std.text
+import sysfiles
+import texts
+
+fn netPrefix(&device Device) String {
+    const kind = valueAt(&device, 0, "type")
+    if kind == "32" return "ib"
+    if kind == "256" return "sl"
+    if kind != "1" return ""
+    if device.DevType == "wlan" return "wl"
+    if device.DevType == "wwan" return "ww"
+    "en"
+}
+
+fn hexNumber(value String) i64 {
+    const size = text.ByteLen(value)
+    if size == 0 || size > 15 return -1
+    var out i64 = 0
+    var index u64 = 0
+    while index < size {
+        const code = texts.ByteAt(value, index)
+        var digit i64 = -1
+        if code >= 48 && code <= 57 {
+            digit = whole64(code - 48)
+        }
+        if code >= 97 && code <= 102 {
+            digit = whole64(code - 87)
+        }
+        if code >= 65 && code <= 70 {
+            digit = whole64(code - 55)
+        }
+        if digit < 0 return -1
+        out = out * 16 + digit
+        index += 1
+    }
+    out
+}
+
+// The address of a card on the PCI bus.
+struct pciAddress {
+    domain i64
+    bus i64
+    slot i64
+    function i64
+    valid bool
+}
+
+// Reads a PCI address written as `dddd:bb:ss.f`.
+fn parsePci(name String) pciAddress {
+    var read = pciAddress { domain = 0 bus = 0 slot = 0 function = 0 valid = false }
+    const parts = texts.Split(name, 58)
+    if parts.Len() != 3 return read
+    const last = texts.Cut(parts.At(2), ".")
+    read.domain = hexNumber(parts.At(0))
+    read.bus = hexNumber(parts.At(1))
+    read.slot = hexNumber(last.Before)
+    read.function = wholeNumber(last.After)
+    const numbers = read.domain >= 0 && read.bus >= 0 && read.slot >= 0
+    read.valid = last.Found && numbers && hasNumber(last.After) && read.function >= 0
+    read
+}
+
+// Reports whether a card has more than one function: more devices
+// beside it share its address up to the dot.
+fn multifunction(&device Device, position i32) bool {
+    const name = device.chainNames.At(position)
+    const directory = sysfiles.Parent(device.Sys + device.chainPaths.At(position))
+    var dot = text.ByteLen(name)
+    while dot > 0 && texts.ByteAt(name, dot - 1) != 46 {
+        dot -= 1
+    }
+    if dot == 0 return false
+    const prefix = texts.Slice(name, 0, dot)
+    const names = sysfiles.Children(directory)
+    var count = 0
+    var index = 0
+    while index < names.Len() {
+        if text.StartsWith(names.At(index), prefix) {
+            count += 1
+        }
+        index += 1
+    }
+    count > 1
+}
+
+fn padded(value i64, width u64) String {
+    const digits = "0123456789abcdef"
+    var out = ""
+    var left = value
+    while left > 0 {
+        const digit = offset64(left % 16)
+        out = texts.Slice(digits, digit, digit + 1) + out
+        left = left / 16
+    }
+    while text.ByteLen(out) < width {
+        out = "0" + out
+    }
+    out
+}
+
+// Returns the number of the hotplug slot a card sits in, or 0.
+fn hotplugSlot(sys String, where pciAddress) i64 {
+    const directory = sys + "/bus/pci/slots"
+    const wanted = padded(where.domain, 4) + ":" + padded(where.bus, 2) + ":" +
+        padded(where.slot, 2)
+    const names = sysfiles.Children(directory)
+    var index = 0
+    while index < names.Len() {
+        const name = names.At(index)
+        index += 1
+        if readTrim(directory + "/" + name + "/address") != wanted continue
+        if hasNumber(name) return wholeNumber(name)
+    }
+    0
+}
+
+fn devicePort(&device Device) i64 {
+    const port = device.Attr("dev_port")
+    var number i64 = 0
+    if port.found && hasNumber(port.value) {
+        number = wholeNumber(port.value)
+    }
+    if number != 0 return number
+    const id = device.Attr("dev_id")
+    if !id.found return 0
+    var digits = text.Copy(id.value)
+    if text.StartsWith(digits, "0x") {
+        digits = afterPrefix(digits, "0x")
+    }
+    const read = hexNumber(digits)
+    if read < 0 return 0
+    read
+}
+
+// Names the USB ports a network adapter hangs on, as `u1u2c2i1`.
+fn usbPart(&device Device) String {
+    const at = device.ParentWith("usb", "usb_interface")
+    if at < 0 return ""
+    const name = afterDash(device.chainNames.At(at))
+    const halves = texts.Cut(name, ":")
+    var out = "u" + texts.Replace(halves.Before, ".", "u")
+    if !halves.Found return out
+    const numbers = texts.Cut(halves.After, ".")
+    if numbers.Before != "" && numbers.Before != "1" {
+        out += "c" + numbers.Before
+    }
+    if numbers.After != "" && numbers.After != "0" {
+        out += "i" + numbers.After
+    }
+    out
+}
+
+fn onboardIndex(&device Device, pci i32) i64 {
+    var read = device.AttrAt(pci, "acpi_index")
+    if !read.found {
+        read = device.AttrAt(pci, "index")
+    }
+    if !read.found || !hasNumber(read.value) return 0
+    const number = wholeNumber(read.value)
+    if number <= 0 || number > 16383 return 0
+    number
+}
+
+fn macAddress(&device Device) String {
+    if valueAt(&device, 0, "addr_assign_type") == "0" return valueAt(&device, 0, "address")
+    permanentAddressNative(device.SysName)
+}
+
+// Works out the names a network interface can keep across boots: from
+// its address, from where it is plugged in, from its slot.
+fn netID(&device Device) finding {
+    const prefix = netPrefix(&device)
+    if prefix == "" return nothing()
+    var props = sysfiles.NoSettings()
+    const mac = macAddress(&device)
+    if mac != "" && mac != "00:00:00:00:00:00" {
+        props.Set("ID_NET_NAME_MAC", prefix + "x" + texts.Replace(mac, ":", ""))
+    }
+    const pci = device.ParentWith("pci", "")
+    if pci < 0 {
+        if props.Len() == 0 return nothing()
+        return found($props)
+    }
+    const where = parsePci(device.chainNames.At(pci))
+    if !where.valid return found($props)
+    const port = devicePort(&device)
+    var suffix = ""
+    if where.function > 0 || multifunction(&device, pci) {
+        suffix += "f" + format.I64(where.function)
+    }
+    var portSuffix = ""
+    if port > 0 {
+        portSuffix = "d" + format.I64(port)
+    }
+    suffix += portSuffix
+    var domain = ""
+    if where.domain > 0 {
+        domain = "P" + format.I64(where.domain)
+    }
+    const usb = usbPart(&device)
+    const path = domain + "p" + format.I64(where.bus) + "s" + format.I64(where.slot) + suffix
+    props.Set("ID_NET_NAME_PATH", prefix + path + usb)
+    if usb != "" return found($props)
+    const index = onboardIndex(&device, pci)
+    if index > 0 {
+        props.Set("ID_NET_NAME_ONBOARD", prefix + "o" + format.I64(index) + portSuffix)
+    }
+    const label = device.AttrAt(pci, "label")
+    if label.found && label.value != "" {
+        props.Set("ID_NET_LABEL_ONBOARD", prefix + " " + label.value)
+    }
+    const slot = hotplugSlot(device.Sys, where)
+    if slot > 0 {
+        props.Set("ID_NET_NAME_SLOT", prefix + domain + "s" + format.I64(slot) + suffix)
+    }
+    found($props)
+}

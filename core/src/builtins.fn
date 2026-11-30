@@ -1,0 +1,298 @@
+package sinty.devd
+
+import std.fs
+import std.text
+import sysfiles
+import texts
+
+extern c fn hwdbLookupNative(path String, key String, &code i32) String as devd_hwdb_lookup
+extern c fn axisSizeNative(node String, axis u32) i32 as devd_axis_size
+extern c fn keyboardNative(
+    node String,
+    keys String,
+    axes String,
+    &failed u32
+) i32 as devd_keyboard
+extern c fn permanentAddressNative(name String) String as devd_permanent_address
+extern c fn btrfsReadyNative(node String) i32 as devd_btrfs_ready
+
+// What a builtin found out about a device.
+struct finding {
+    props sysfiles.Settings
+    // Tells that the builtin ran and had something to say.
+    ok bool
+}
+
+fn nothing() finding {
+    finding { props = sysfiles.NoSettings() ok = false }
+}
+
+fn found($props sysfiles.Settings) finding {
+    finding { props = props ok = true }
+}
+
+// Reads a file of the kernel without the white space around it.
+fn readTrim(path String) String {
+    const read = readStart(path)
+    if !read.found return ""
+    texts.Trim(read.value)
+}
+
+fn hexByte(code u64) String {
+    const digits = "0123456789abcdef"
+    texts.Slice(digits, code >> 4, (code >> 4) + 1) + texts.Slice(digits, code & 15, (code & 15) + 1)
+}
+
+// Writes a text of the kernel the way the `_ENC` properties carry one:
+// blanks, quotes, backslashes and what is not plain ASCII as `\xNN`.
+fn encodeString(value String) String {
+    var out = ""
+    const size = text.ByteLen(value)
+    var start u64 = 0
+    var index u64 = 0
+    while index < size {
+        const code = texts.ByteAt(value, index)
+        const quote = code == 92 || code == 34 || code == 39 || code == 96
+        if code <= 32 || quote || code >= 127 {
+            out += texts.Slice(value, start, index) + "\\x" + hexByte(code)
+            start = index + 1
+        }
+        index += 1
+    }
+    out + texts.Slice(value, start, size)
+}
+
+fn safeByte(code u64) bool {
+    const digit = code >= 48 && code <= 57
+    const letter = (code >= 97 && code <= 122) || (code >= 65 && code <= 90)
+    const mark = code == 35 || code == 43 || code == 45 || code == 46 || code == 58 ||
+        code == 61 || code == 64 || code == 95
+    digit || letter || mark || code > 127
+}
+
+// Keeps the characters that are safe in the name of a link and puts an
+// underscore in place of the others.
+fn replaceChars(value String) String {
+    const trimmed = texts.Trim(value)
+    var out = ""
+    const size = text.ByteLen(trimmed)
+    var index u64 = 0
+    while index < size {
+        const rune = texts.RuneAt(trimmed, index)
+        var piece = "_"
+        if safeByte(rune.Code) && rune.Valid {
+            piece = texts.Slice(trimmed, index, index + rune.Width)
+        }
+        if !rune.Valid {
+            piece = texts.FromCode(65533)
+        }
+        out += piece
+        index += rune.Width
+    }
+    out
+}
+
+fn replaceWhitespace(value String) String {
+    texts.Join(texts.Fields(value), "_")
+}
+
+fn afterPrefix(value String, prefix String) String {
+    texts.Slice(value, text.ByteLen(prefix), text.ByteLen(value))
+}
+
+// Finds the modalias the database is asked about: the one of the
+// nearest device, of a subsystem when one is given.
+fn modaliasOf(&device Device, subsystem String) String {
+    var position = 0
+    while position < device.Depth() {
+        const fits = subsystem == "" || device.chainSubsystems.At(position) == subsystem
+        if fits {
+            const read = device.AttrAt(position, "modalias")
+            if read.found && read.value != "" return text.Copy(read.value)
+            if position == 0 && device.Props.Get("MODALIAS") != "" {
+                return device.Props.Get("MODALIAS")
+            }
+            if position > 0 {
+                const above = chainProps(device, position).Get("MODALIAS")
+                if above != "" return above
+            }
+            if subsystem != "" return ""
+        }
+        position += 1
+    }
+    ""
+}
+
+// Reads the properties the kernel gives a device of the chain.
+fn chainProps(device Device, position i32) sysfiles.Settings {
+    var props = sysfiles.NoSettings()
+    const path = device.Sys + device.chainPaths.At(position) + "/uevent"
+    const content = fs.ReadTextSync(path, 1048576) else {
+        return props
+    }
+    readUevent(&props, content)
+    props
+}
+
+fn unquotedBoth(value String) String {
+    unquotedEnds(value)
+}
+
+// Asks the hardware database about a device: `--subsystem=`, `-s`,
+// `--lookup-prefix=` and `-p` choose the modalias, any other argument is
+// the key itself.
+fn hwdbBuiltin(host Host, arguments texts.List, &device Device) finding {
+    if host.HWDB == "" return nothing()
+    var subsystem = ""
+    var prefix = ""
+    var explicit = ""
+    var index = 0
+    while index < arguments.Len() {
+        const argument = arguments.At(index)
+        index += 1
+        if text.StartsWith(argument, "--subsystem=") {
+            subsystem = afterPrefix(argument, "--subsystem=")
+            continue
+        }
+        if text.StartsWith(argument, "--lookup-prefix=") {
+            prefix = afterPrefix(argument, "--lookup-prefix=")
+            continue
+        }
+        if text.StartsWith(argument, "-s") {
+            subsystem = afterPrefix(argument, "-s")
+            continue
+        }
+        if text.StartsWith(argument, "-p") {
+            prefix = afterPrefix(argument, "-p")
+            continue
+        }
+        explicit = unquotedBoth(argument)
+    }
+    var key = text.Copy(explicit)
+    if key == "" {
+        const modalias = modaliasOf(&device, subsystem)
+        if modalias == "" return nothing()
+        key = prefix + modalias
+    }
+    var code i32 = 0
+    const lines = hwdbLookupNative(host.HWDB, key, &code)
+    if code != 0 || lines == "" return nothing()
+    var props = sysfiles.NoSettings()
+    readUevent(&props, lines)
+    found($props)
+}
+
+fn usbClassType(class String) String {
+    if class == "01" return "audio"
+    if class == "03" return "hid"
+    if class == "05" return "Physical"
+    if class == "06" return "media"
+    if class == "07" return "printer"
+    if class == "09" return "hub"
+    if class == "0a" return "cdc_data"
+    if class == "0b" return "smartcard"
+    if class == "0e" return "video"
+    if class == "e0" return "wireless"
+    "generic"
+}
+
+fn usbStorageType(subclass String) String {
+    if subclass == "02" || subclass == "05" return "cd"
+    if subclass == "04" return "floppy"
+    if subclass == "06" return "disk"
+    "generic"
+}
+
+// Lists the kinds of interface a USB device has, as `:ccsspp:...:`.
+fn usbInterfaces(directory String) String {
+    var parts = texts.NewList()
+    const names = sysfiles.Children(directory)
+    var index = 0
+    while index < names.Len() {
+        const below = directory + "/" + names.At(index)
+        index += 1
+        const class = readTrim(below + "/bInterfaceClass")
+        if class == "" continue
+        const entry = class + readTrim(below + "/bInterfaceSubClass") +
+            readTrim(below + "/bInterfaceProtocol")
+        if !parts.Contains(entry) {
+            parts.Append(text.Copy(entry))
+        }
+    }
+    if parts.Len() == 0 return ""
+    ":" + texts.Join(parts.Sorted(), ":") + ":"
+}
+
+fn valueAt(&device Device, position i32, name String) String {
+    const read = device.AttrAt(position, name)
+    if !read.found return ""
+    text.Copy(read.value)
+}
+
+// Names a USB device: who made it, what it is, its serial number and
+// the kind of thing it is.
+fn usbID(&device Device) finding {
+    const at = device.ParentWith("usb", "usb_device")
+    if at < 0 return nothing()
+    const interface = device.ParentWith("usb", "usb_interface")
+    var props = sysfiles.NoSettings()
+    var kind = ""
+    if interface >= 0 {
+        const class = valueAt(&device, interface, "bInterfaceClass")
+        kind = usbClassType(class)
+        if class == "08" {
+            kind = usbStorageType(valueAt(&device, interface, "bInterfaceSubClass"))
+        }
+        const number = device.AttrAt(interface, "bInterfaceNumber")
+        if number.found {
+            props.Set("ID_USB_INTERFACE_NUM", number.value)
+        }
+        const driver = device.chainDrivers.At(interface)
+        if driver != "" {
+            props.Set("ID_USB_DRIVER", driver)
+        }
+    }
+    const vendorID = valueAt(&device, at, "idVendor")
+    const productID = valueAt(&device, at, "idProduct")
+    var vendor = valueAt(&device, at, "manufacturer")
+    if vendor == "" {
+        vendor = text.Copy(vendorID)
+    }
+    var model = valueAt(&device, at, "product")
+    if model == "" {
+        model = text.Copy(productID)
+    }
+    const serial = valueAt(&device, at, "serial")
+    props.Set("ID_VENDOR", replaceChars(replaceWhitespace(vendor)))
+    props.Set("ID_VENDOR_ENC", encodeString(vendor))
+    props.Set("ID_VENDOR_ID", vendorID)
+    props.Set("ID_MODEL", replaceChars(replaceWhitespace(model)))
+    props.Set("ID_MODEL_ENC", encodeString(model))
+    props.Set("ID_MODEL_ID", productID)
+    props.Set("ID_REVISION", valueAt(&device, at, "bcdDevice"))
+    var full = props.Get("ID_VENDOR") + "_" + props.Get("ID_MODEL")
+    if serial != "" {
+        const cleaned = replaceChars(replaceWhitespace(serial))
+        full += "_" + cleaned
+        props.Set("ID_SERIAL_SHORT", cleaned)
+    }
+    props.Set("ID_SERIAL", full)
+    if kind != "" {
+        props.Set("ID_TYPE", kind)
+    }
+    props.Set("ID_BUS", "usb")
+    props.Set("ID_USB_INTERFACES", usbInterfaces(device.Sys + device.chainPaths.At(at)))
+    const copied = texts.Fields(
+        "ID_VENDOR ID_VENDOR_ENC ID_VENDOR_ID ID_MODEL ID_MODEL_ENC ID_MODEL_ID ID_REVISION " +
+        "ID_SERIAL ID_SERIAL_SHORT ID_TYPE"
+    )
+    var index = 0
+    while index < copied.Len() {
+        const name = copied.At(index)
+        index += 1
+        if props.Has(name) {
+            props.Set("ID_USB_" + afterPrefix(name, "ID_"), props.Get(name))
+        }
+    }
+    found($props)
+}

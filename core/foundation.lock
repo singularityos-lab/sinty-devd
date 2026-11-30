@@ -1,6 +1,7 @@
 format foundation.lock/v1
 root sinty.devd 1.0.0
 target linux
+foreign c devd-native 1.0.0 path native abi c/v1 sha256:5c7d1ead43c6db258d4ae118723af36327f5332ed1108994d2834adc4f58de20
 package linux 0.1.15 sha256:68153f39b33babe0ec02e824cb180fc463ac4c43e0cdad983cf13cdcb4da886e registry foundation
 package sysfiles 0.1.0 sha256:2fc120645dc00e619e3397aa3845b853df0b91c47b7c522192127dcd09cb5619 registry foundation
 package texts 0.1.2 sha256:0a6bb89eceb8f0f68af666a9caba70266777d3f7d764fb7c852836b0d3be95af registry foundation

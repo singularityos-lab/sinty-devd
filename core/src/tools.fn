@@ -1,0 +1,150 @@
+package sinty.devd
+
+import linux
+import std.format
+import std.text
+import sysfiles
+import texts
+
+fn quiet(program String, vector String, limit u64) printed {
+    var tool = linux.NewTool(program, vector)
+    tool.Timeout = limit
+    tool.Split = true
+    const ended = linux.RunTool(tool) else {
+        return printed { output = "" ok = false }
+    }
+    printed { output = text.Copy(ended.Output) ok = ended.Succeeded() }
+}
+
+// Loads the kernel modules a device asks for by its modalias, or the
+// ones named after `load`.
+fn kmod(arguments texts.List, device Device) finding {
+    var props = sysfiles.NoSettings()
+    if arguments.Len() == 0 || arguments.At(0) != "load" return found($props)
+    var aliases = arguments.WithoutAt(0)
+    if aliases.Len() == 0 && device.Props.Get("MODALIAS") != "" {
+        aliases.Append(device.Props.Get("MODALIAS"))
+    }
+    var program = "/sbin/modprobe"
+    if !sysfiles.Exists(program) {
+        program = linux.FindProgram("modprobe")
+    }
+    var index = 0
+    while index < aliases.Len() && program != "" {
+        const alias = aliases.At(index)
+        index += 1
+        if alias == "" continue
+        // A module that is not there, or that does not load, is no
+        // reason to stop setting the device up.
+        discard quiet(program, "modprobe\0-b\0-q\0--\0" + alias + "\0", 180000)
+    }
+    found($props)
+}
+
+// Asks blkid what a block device holds and keeps its `ID_` answers.
+fn blkid(device Device) finding {
+    if device.DevNode == "" return nothing()
+    const vector = "blkid\0-p\0-o\0udev\0" + device.DevNode + "\0"
+    const ran = quiet("blkid", vector, 10000)
+    if !ran.ok && ran.output == "" return nothing()
+    var props = sysfiles.NoSettings()
+    const lines = texts.Split(ran.output, 10)
+    var index = 0
+    while index < lines.Len() {
+        const halves = texts.Cut(texts.Trim(lines.At(index)), "=")
+        index += 1
+        if halves.Found && text.StartsWith(halves.Before, "ID_") {
+            props.Set(halves.Before, halves.After)
+        }
+    }
+    if props.Len() == 0 return nothing()
+    found($props)
+}
+
+// Asks btrfs whether a file system spread over several devices has all
+// of them.
+fn btrfs(arguments texts.List) finding {
+    if arguments.Len() < 2 || arguments.At(0) != "ready" return nothing()
+    var props = sysfiles.NoSettings()
+    var ready = "1"
+    if btrfsReadyNative(arguments.At(1)) == 0 {
+        ready = "0"
+    }
+    props.Set("ID_BTRFS_READY", ready)
+    found($props)
+}
+
+fn keyNumber(name String) i64 {
+    const known = keyCodeOf(name)
+    if known >= 0 return known
+    if text.StartsWith(name, "0x") return hexNumber(afterPrefix(name, "0x"))
+    if hasNumber(name) return wholeNumber(name)
+    - 1
+}
+
+fn axisLine(axis i64, value String) String {
+    var out = format.I64(axis)
+    const fields = texts.Split(value, 58)
+    var index = 0
+    while index < 5 {
+        var field = "-"
+        if index < fields.Len() && hasNumber(fields.At(index)) {
+            field = fields.At(index)
+        }
+        out += " " + field
+        index += 1
+    }
+    out + "\n"
+}
+
+// Gives the keys of a keyboard the meanings its properties ask for and
+// sets the ranges of its axes.
+fn keyboard(device Device) finding {
+    var none = sysfiles.NoSettings()
+    if device.DevNode == "" return found($none)
+    var keys = ""
+    var axes = ""
+    var index = 0
+    while index < device.Props.Len() {
+        const name = device.Props.NameAt(index)
+        index += 1
+        const value = device.Props.Get(name)
+        if text.StartsWith(name, "KEYBOARD_KEY_") {
+            const scancode = hexNumber(texts.Lower(afterPrefix(name, "KEYBOARD_KEY_")))
+            var wanted = texts.Lower(value)
+            if text.StartsWith(wanted, "!") {
+                wanted = afterPrefix(wanted, "!")
+            }
+            const code = keyNumber(wanted)
+            if scancode >= 0 && code >= 0 {
+                keys += format.I64(scancode) + " " + format.I64(code) + "\n"
+            }
+        }
+        if text.StartsWith(name, "EVDEV_ABS_") {
+            const axis = hexNumber(texts.Lower(afterPrefix(name, "EVDEV_ABS_")))
+            if axis >= 0 && axis < 256 {
+                axes += axisLine(axis, value)
+            }
+        }
+    }
+    if keys == "" && axes == "" return found($none)
+    var failed u32 = 0
+    if keyboardNative(device.DevNode, keys, axes, &failed) != 0 return nothing()
+    found($none)
+}
+
+// Runs the builtin a rule names. `Pure` surroundings leave out the ones
+// that touch the machine.
+fn builtin(host Host, name String, arguments texts.List, &device Device) finding {
+    if name == "hwdb" return hwdbBuiltin(host, arguments, &device)
+    if name == "usb_id" return usbID(&device)
+    if name == "path_id" return pathID(&device)
+    if name == "input_id" return inputID(&device)
+    if name == "net_id" return netID(&device)
+    if host.Pure return nothing()
+    if name == "kmod" return kmod(arguments, device)
+    if name == "blkid" return blkid(device)
+    if name == "btrfs" return btrfs(arguments)
+    if name == "keyboard" return keyboard(device)
+    nothing()
+}

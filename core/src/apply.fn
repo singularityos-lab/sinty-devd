@@ -4,12 +4,21 @@ import std.format
 import std.text
 import texts
 
-// Runs a builtin the rules name on the device. A builtin that is not
-// there, or that finds nothing, tells so with false.
+// Runs a builtin the rules name on the device and gives the device what
+// it found. A builtin that is not there, or that finds nothing, tells so
+// with false.
 fn runBuiltin(host Host, command String, &device Device) bool {
     const fields = SplitArgs(command)
     if host.Dry || fields.Len() == 0 return false
-    false
+    const result = builtin(host, fields.At(0), fields.WithoutAt(0), &device)
+    if !result.ok return false
+    var index = 0
+    while index < result.props.Len() {
+        const name = result.props.NameAt(index)
+        device.Props.Set(name, result.props.Get(name))
+        index += 1
+    }
+    true
 }
 
 methods evaluation {
