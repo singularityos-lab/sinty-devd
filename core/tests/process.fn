@@ -1,0 +1,107 @@
+package sinty.devd
+
+import linux
+import std.format
+import std.fs
+import std.text
+import sysfiles
+import texts
+
+fn eventOf(sys String, path String, verb String, number i32) sysfiles.Settings {
+    var event = sysfiles.NoSettings()
+    event.Set("ACTION", verb)
+    event.Set("DEVPATH", path)
+    event.Set("SEQNUM", format.I32(number))
+    const content = fs.ReadTextSync(sys + path + "/uevent", 1048576)
+    match content {
+        Ok(lines): readUevent(&event, lines)
+        Err(error): {}
+    }
+    const subsystem = linkBase(sys + path + "/subsystem")
+    if subsystem != "" {
+        event.Set("SUBSYSTEM", subsystem)
+    }
+    event
+}
+
+fn send(&manager Manager, verb String, paths texts.List, every i32) void {
+    var index = 0
+    var number = 0
+    while index < paths.Len() {
+        if index % every == 0 {
+            number += 1
+            // An event the manager refuses is told on standard error.
+            discard manager.Process(eventOf(manager.Sys, paths.At(index), verb, number))
+        }
+        index += 1
+    }
+}
+
+fn withoutTimes(content String) String {
+    const lines = texts.Split(content, 10)
+    var out = ""
+    var index = 0
+    while index + 1 < lines.Len() {
+        var line = lines.At(index)
+        index += 1
+        if text.StartsWith(line, "I:") {
+            line = "I:USEC"
+        }
+        out += line + "\n"
+    }
+    out
+}
+
+fn dumpTree(root String, below String, &out texts.List) void {
+    const names = sysfiles.Children(root + below)
+    var index = 0
+    while index < names.Len() {
+        const path = below + "/" + names.At(index)
+        index += 1
+        const status = linux.LinkStatus(root + path) else {
+            continue
+        }
+        if status.IsDirectory() {
+            dumpTree(root, path, &out)
+            continue
+        }
+        const content = fs.ReadTextSync(root + path, 16777216) else {
+            continue
+        }
+        const mode = octalText(i64.From(status.Mode & 511))
+        out.Append("== " + path + " " + mode + "\n" + withoutTimes(content))
+    }
+}
+
+test "devices that come, change and go leave the database the reference leaves" {
+    const sys = configured("DEVD_SNAPSHOT_SYS")
+    const directory = configured("DEVD_SNAPSHOT_RULES")
+    const wanted = configured("DEVD_PROCESS_REFERENCE")
+    if sys == "" || directory == "" || wanted == "" return
+    const run = scratch() + "/devd-db-fdn"
+    // The database of an earlier run may be there.
+    discard fs.RemoveTree(run, 1048576, 32)
+    var manager = NewManager()
+    manager.Sys = text.Copy(sys)
+    manager.Dev = ""
+    manager.NoRun = true
+    manager.Host.Run = text.Copy(run)
+    manager.Host.HWDB = configured("DEVD_SNAPSHOT_HWDB")
+    manager.Rules = LoadDirs(texts.Split(directory, 58))
+    var paths = texts.NewList()
+    collectDevices(sys, "/devices", &paths)
+    const ordered = paths.Sorted()
+    send(&manager, "add", ordered, 1)
+    send(&manager, "change", ordered, 1)
+    send(&manager, "remove", ordered, 7)
+    var files = texts.NewList()
+    dumpTree(run, "", &files)
+    const got = texts.Join(files.Sorted(), "")
+    const reference = fs.ReadTextSync(wanted, 268435456) else {
+        panic("no reference")
+    }
+    if got != reference {
+        keep("devd-process.txt", got)
+    }
+    expect(got == reference)
+}

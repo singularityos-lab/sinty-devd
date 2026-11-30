@@ -1,0 +1,437 @@
+package sinty.devd
+
+import linux
+import std.bytes
+import std.format
+import std.fs
+import std.io
+import std.parse
+import std.text
+import sysfiles
+import texts
+
+fn log(message String) void {
+    // A daemon whose standard error is closed still does its work.
+    discard io.WriteStderrText("sinty-devd: " + message + "\n")
+}
+
+// The device manager: the rules, where the system keeps its devices,
+// and the socket devices are announced on.
+struct Manager {
+    // Names the directory the kernel lists devices in.
+    Sys String
+    // Names the directory of the device nodes; empty leaves nodes and
+    // links alone.
+    Dev String
+    Host Host
+    Rules Rules
+    // Leaves out the programs the rules ask to run.
+    NoRun bool
+    // Holds the descriptor devices are announced on; -1 announces none.
+    Sender i32
+    // Holds the number of the last event that was handled.
+    LastSeq u64
+}
+
+// Describes the device manager of a running system, with no rules read
+// yet.
+fn NewManager() Manager {
+    var host = NewHost()
+    host.HWDB = "/usr/lib/udev/hwdb.bin"
+    if sysfiles.Exists("/etc/udev/hwdb.bin") {
+        host.HWDB = "/etc/udev/hwdb.bin"
+    }
+    Manager {
+        Sys = "/sys"
+        Dev = "/dev"
+        Host = host
+        Rules = noRules()
+        NoRun = false
+        Sender = -1
+        LastSeq = 0
+    }
+}
+
+// Writes the path from a directory to a target, both absolute.
+fn relative(directory String, target String) String {
+    const from = texts.Split(cleanPath(directory), 47)
+    const to = texts.Split(cleanPath(target), 47)
+    var shared = 1
+    while shared < from.Len() && shared < to.Len() && from.At(shared) == to.At(shared) {
+        shared += 1
+    }
+    var out = texts.NewList()
+    var index = shared
+    while index < from.Len() {
+        if from.At(index) != "" {
+            out.Append("..")
+        }
+        index += 1
+    }
+    index = shared
+    while index < to.Len() {
+        out.Append(to.At(index))
+        index += 1
+    }
+    if out.Len() == 0 return "."
+    texts.Join(out, "/")
+}
+
+// Returns the priority the links of the device behind a node were made
+// with; the lowest there is for a node that is gone.
+fn linkPriority(run String, node String) i64 {
+    const status = linux.Status(node) else {
+        return -2147483648
+    }
+    var kind = "c"
+    if status.IsBlockDevice() {
+        kind = "b"
+    }
+    const id = kind + format.U32(status.Major) + ":" + format.U32(status.Minor)
+    const content = fs.ReadTextSync(run + "/data/" + id, 16777216) else {
+        return 0
+    }
+    const lines = texts.Split(content, 10)
+    var index = 0
+    while index < lines.Len() {
+        const line = lines.At(index)
+        index += 1
+        if !text.StartsWith(line, "L:") continue
+        const number = parse.I64(texts.Slice(line, 2, text.ByteLen(line))) else {
+            return 0
+        }
+        return number
+    }
+    0
+}
+
+methods Manager {
+    // Points a link at a device node, unless it already points at the
+    // node of a device whose links have a higher or equal priority. The
+    // link is replaced in one step.
+    fn link(self, name String, node String, priority i64) void {
+        if !text.StartsWith(name, self.Dev + "/") || text.Contains(name, "/../") return
+        const directory = sysfiles.Parent(name)
+        const target = relative(directory, node)
+        const current = linux.ReadLink(name)
+        match current {
+            Err(error): {}
+            Ok(pointed): {
+                if pointed == target return
+                const existing = cleanPath(directory + "/" + pointed)
+                const yields = priority <= linkPriority(self.Host.Run, existing)
+                if existing != node && yields && sysfiles.Exists(existing) return
+            }
+        }
+        // The directory of the link may be there already.
+        discard sysfiles.MakeDirectories(directory)
+        const scratch = name + ".sinty-devd"
+        // A scratch link left by a run that was interrupted is in the way.
+        discard fs.RemoveFile(scratch)
+        linux.SymbolicLink(target, scratch) else {
+            return
+        }
+        // A link that cannot be put in place leaves the old one.
+        discard fs.Replace(scratch, name)
+    }
+
+    fn ownerOf(self, device Device, out Outcome, propName String, ruleName String, user bool) i64 {
+        var id i64 = -1
+        const given = device.Props.Get(propName)
+        if hasNumber(given) {
+            id = wholeNumber(given)
+        }
+        if ruleName == "" return id
+        if user {
+            id = sysfiles.UserID(ruleName)
+        } else {
+            id = sysfiles.GroupID(ruleName)
+        }
+        if id < 0 {
+            log("unknown owner " + texts.Quoted(ruleName))
+        }
+        id
+    }
+
+    // Gives a device node the owner, the group and the mode the rules
+    // decided, and makes its links.
+    fn applyNode(self, device Device, out Outcome) void {
+        const user = self.ownerOf(device, out, "DEVUID", out.Owner, true)
+        const group = self.ownerOf(device, out, "DEVGID", out.Group, false)
+        var mode = octal(device.Props.Get("DEVMODE"))
+        if out.ModeSet {
+            mode = out.Mode
+        }
+        if !out.ModeSet && out.Group != "" && group > 0 {
+            mode = 432
+        }
+        const status = linux.LinkStatus(device.DevNode)
+        match status {
+            Err(error): {}
+            Ok(found): self.adjust(device, found, mode, user, group)
+        }
+        const links = device.SortedLinks()
+        var index = 0
+        while index < links.Len() {
+            self.link(links.At(index), device.DevNode, out.LinkPriority)
+            index += 1
+        }
+    }
+
+    fn adjust(self, device Device, found linux.FileStatus, mode i64, user i64, group i64) void {
+        const block = found.IsBlockDevice()
+        const right = (device.IsBlock() && block) || (!device.IsBlock() && found.IsCharacterDevice())
+        const numbers = i64.From(found.Major) == device.Major && i64.From(found.Minor) == device.Minor
+        if !right || !numbers return
+        if mode >= 0 && i64.From(found.Mode & 4095) != mode {
+            const wanted = u32.From(mode) else {
+                return
+            }
+            // A node whose mode cannot be set keeps the one it has.
+            discard linux.ChangeMode(device.DevNode, wanted)
+        }
+        const owned = linux.Owner(device.DevNode) else {
+            return
+        }
+        const otherUser = user >= 0 && i64.From(owned.User) != user
+        const otherGroup = group >= 0 && i64.From(owned.Group) != group
+        if otherUser || otherGroup {
+            // As above, for the owner.
+            discard linux.ChangeLinkOwner(device.DevNode, user, group)
+        }
+    }
+
+    // Announces a device to the programs that listen through libudev.
+    fn broadcast(self, device Device, initialized i64) void {
+        if self.Sender < 0 return
+        var props = sysfiles.NoSettings()
+        var index = 0
+        while index < device.Props.Len() {
+            const name = device.Props.NameAt(index)
+            props.Set(name, device.Props.Get(name))
+            index += 1
+        }
+        props.Set("ACTION", device.Action)
+        props.Set("DEVPATH", device.DevPath)
+        props.Set("SUBSYSTEM", device.Subsystem)
+        const links = device.SortedLinks()
+        if links.Len() > 0 {
+            props.Set("DEVLINKS", texts.Join(links, " "))
+        }
+        const tags = device.SortedTags()
+        var tagList = ""
+        if tags.Len() > 0 {
+            props.Set("TAGS", ":" + texts.Join(tags, ":") + ":")
+            props.Set("CURRENT_TAGS", props.Get("TAGS"))
+            tagList = texts.Join(tags, "\0") + "\0"
+        }
+        if initialized > 0 {
+            props.Set("USEC_INITIALIZED", format.I64(initialized))
+        }
+        const names = props.SortedNames()
+        var body = ""
+        index = 0
+        while index < names.Len() {
+            body += names.At(index) + "=" + props.Get(names.At(index)) + "\0"
+            index += 1
+        }
+        const sent = linux.BroadcastUevent(
+            self.Sender,
+            body,
+            device.Subsystem,
+            device.DevType,
+            tagList
+        )
+        match sent {
+            Ok: {}
+            Err(error): log(device.DevPath + ": broadcast: " + linux.Describe(error))
+        }
+    }
+
+    // Forgets a device that went away: its links, its record, and tells
+    // the listeners.
+    fn remove(self, device Device) void {
+        const known = dbRead(self.Host.Run, device.ID())
+        var index = 0
+        while index < known.links.Len() {
+            const name = known.links.At(index)
+            index += 1
+            const pointed = linux.ReadLink(name) else {
+                continue
+            }
+            if cleanPath(sysfiles.Parent(name) + "/" + pointed) == device.DevNode {
+                // A link that is gone already needs no removing.
+                discard fs.RemoveFile(name)
+            }
+        }
+        dbRemove(self.Host.Run, device)
+        self.broadcast(device, 0)
+    }
+
+    // Takes back what the database knows about a device that changes:
+    // the identity the rules gave it and its tags.
+    fn recall(self, &device Device) void {
+        const known = dbRead(self.Host.Run, device.ID())
+        if !known.found return
+        var index = 0
+        while index < known.props.Len() {
+            const name = known.props.NameAt(index)
+            index += 1
+            if text.StartsWith(name, "ID_") && !device.Props.Has(name) {
+                device.Props.Set(name, known.props.Get(name))
+            }
+        }
+        index = 0
+        while index < known.tags.Len() {
+            device.addTag(known.tags.At(index))
+            index += 1
+        }
+    }
+
+    // Gives a network interface the name the rules chose.
+    fn rename(self, &device Device, wanted String) void {
+        const old = text.Copy(device.SysName)
+        linux.RenameInterface(old, wanted) else error {
+            log("renaming " + old + " to " + wanted + ": " + linux.Describe(error))
+            return
+        }
+        device.Props.Set("INTERFACE", wanted)
+        device.Props.Set("INTERFACE_OLD", old)
+        device.DevPath = sysfiles.Parent(device.DevPath) + "/" + wanted
+        device.SysName = text.Copy(wanted)
+        device.Props.Set("DEVPATH", device.DevPath)
+    }
+
+    fn runAll(self, &device Device, out Outcome) void {
+        var index = 0
+        while index < out.RunBuiltin.Len() {
+            // A builtin that finds nothing changes nothing.
+            discard runBuiltin(self.Host, out.RunBuiltin.At(index), &device)
+            index += 1
+        }
+        index = 0
+        while index < out.Run.Len() && !self.NoRun {
+            const command = out.Run.At(index)
+            index += 1
+            if !runProgram(self.Host, command, device).ok {
+                log(device.DevPath + ": RUN " + texts.Quoted(command) + ": failed")
+            }
+        }
+    }
+
+    // Handles one event of the kernel: applies the rules to the device,
+    // sets its node up, runs what the rules ask for, records it and
+    // announces it.
+    fn Process(&self, event sysfiles.Settings) Result<void, String> {
+        const read = FromUevent(self.Sys, event) else reason {
+            return .Err(reason)
+        }
+        var device = read
+        if device.Seqnum > self.LastSeq {
+            self.LastSeq = device.Seqnum
+        }
+        if device.Action == "remove" {
+            self.remove(device)
+            return .Ok
+        }
+        if device.Action == "change" || device.Action == "move" || device.Action == "bind" {
+            self.recall(&device)
+        }
+        const out = Apply(self.Rules, &device, self.Host)
+        var index = 0
+        while index < out.Errors.Len() {
+            log(out.Errors.At(index))
+            index += 1
+        }
+        const named = out.Name != "" && out.Name != device.SysName
+        if device.Subsystem == "net" && named && device.Action == "add" {
+            self.rename(&device, out.Name)
+        }
+        if device.DevNode != "" && self.Dev != "" {
+            self.applyNode(device, out)
+        }
+        self.runAll(&device, out)
+        var initialized = whole64(linux.MonotonicMicroseconds())
+        const known = dbRead(self.Host.Run, device.ID())
+        if known.found && known.initialized > 0 && device.Action != "add" {
+            initialized = known.initialized
+        }
+        const written = dbWrite(self.Host.Run, device, initialized, out.LinkPriority)
+        match written {
+            Ok: {}
+            Err(reason): log(device.DevPath + ": database: " + reason)
+        }
+        self.broadcast(device, initialized)
+        .Ok
+    }
+}
+
+// Writes an action into an event file of the kernel.
+fn writeAction(path String, verb String) bool {
+    const descriptor = linux.OpenToWrite(path) else {
+        return false
+    }
+    const written = linux.WriteSome(descriptor, bytes.FromText(verb))
+    linux.CloseDescriptor(descriptor)
+    match written {
+        Ok(count): true
+        Err(error): false
+    }
+}
+
+fn collectEvents(directory String, &found texts.List) void {
+    const names = sysfiles.Children(directory)
+    var index = 0
+    while index < names.Len() {
+        const path = directory + "/" + names.At(index)
+        const name = names.At(index)
+        index += 1
+        const status = linux.LinkStatus(path) else {
+            continue
+        }
+        if status.IsDirectory() {
+            collectEvents(path, &found)
+        }
+        if name == "uevent" && status.IsRegular() {
+            found.Append(text.Copy(path))
+        }
+    }
+}
+
+// Asks the kernel to send the event of every device again, with an
+// action, and returns how many devices were asked.
+fn Trigger(sys String, verb String) i32 {
+    var paths = texts.NewList()
+    const roots = texts.Fields("bus class")
+    var root = 0
+    while root < roots.Len() {
+        const top = sys + "/" + roots.At(root)
+        root += 1
+        const groups = sysfiles.Children(top)
+        var index = 0
+        while index < groups.Len() {
+            const event = top + "/" + groups.At(index) + "/uevent"
+            index += 1
+            if sysfiles.Exists(event) {
+                paths.Append(text.Copy(event))
+            }
+        }
+    }
+    var devices = texts.NewList()
+    collectEvents(sys + "/devices", &devices)
+    const ordered = devices.Sorted()
+    var index = 0
+    while index < ordered.Len() {
+        paths.Append(ordered.At(index))
+        index += 1
+    }
+    var count = 0
+    index = 0
+    while index < paths.Len() {
+        if writeAction(paths.At(index), verb) {
+            count += 1
+        }
+        index += 1
+    }
+    count
+}
