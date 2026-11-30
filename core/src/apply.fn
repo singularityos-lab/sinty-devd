@@ -1,0 +1,281 @@
+package sinty.devd
+
+import std.format
+import std.text
+import texts
+
+// Runs a builtin the rules name on the device. A builtin that is not
+// there, or that finds nothing, tells so with false.
+fn runBuiltin(host Host, command String, &device Device) bool {
+    const fields = SplitArgs(command)
+    if host.Dry || fields.Len() == 0 return false
+    false
+}
+
+methods evaluation {
+    fn assignLink(&self, &device Device, one term) void {
+        if device.DevNode == "" || self.out.final("SYMLINK", one.op) return
+        if one.op == 2 || one.op == 5 {
+            device.Links = texts.NewList()
+        }
+        self.replaceWhite = self.escape != 2
+        const formatted = self.format(&device, one.value)
+        self.replaceWhite = false
+        const names = texts.Fields(formatted)
+        var index = 0
+        while index < names.Len() {
+            var link = escapePath(names.At(index))
+            index += 1
+            if !text.StartsWith(link, "/dev/") {
+                link = "/dev/" + link
+            }
+            if one.op == 4 {
+                device.Links = device.Links.Without(link)
+            } else {
+                device.addLink(link)
+            }
+        }
+    }
+
+    fn assignEnv(&self, &device Device, one term) void {
+        self.replaceWhite = self.escape == 1
+        var value = self.format(&device, one.value)
+        self.replaceWhite = false
+        if one.op == 3 {
+            const old = device.Props.Get(one.braced)
+            if old != "" {
+                value = old + " " + value
+            }
+        }
+        if value == "" {
+            device.Props.Unset(one.braced)
+        } else {
+            device.Props.Set(one.braced, value)
+        }
+    }
+
+    fn assignTag(&self, &device Device, one term) void {
+        const tag = self.format(&device, one.value)
+        if one.op == 4 {
+            device.Tags = device.Tags.Without(tag)
+            return
+        }
+        if one.op == 2 || one.op == 5 {
+            device.Tags = texts.NewList()
+        }
+        device.addTag(tag)
+    }
+
+    fn assignRun(&self, &device Device, one term) void {
+        if self.out.final("RUN", one.op) return
+        if one.op == 2 || one.op == 5 {
+            self.out.Run = texts.NewList()
+            self.out.RunBuiltin = texts.NewList()
+        }
+        if one.braced == "builtin" {
+            self.out.RunBuiltin.Append(self.format(&device, one.value))
+        } else {
+            self.out.Run.Append(self.format(&device, one.value))
+        }
+    }
+
+    fn assignOptions(&self, &device Device, one term) void {
+        const options = texts.Split(self.format(&device, one.value), 44)
+        var index = 0
+        while index < options.Len() {
+            const option = texts.Trim(options.At(index))
+            index += 1
+            if text.StartsWith(option, "link_priority=") {
+                const number = texts.Slice(option, 14, text.ByteLen(option))
+                if hasNumber(number) {
+                    self.out.LinkPriority = wholeNumber(number)
+                }
+            }
+            if text.StartsWith(option, "static_node=") {
+                self.out.StaticNodes.Append(texts.Slice(option, 12, text.ByteLen(option)))
+            }
+            if option == "string_escape=replace" {
+                self.escape = 1
+            }
+            if option == "string_escape=none" {
+                self.escape = 2
+            }
+            if option == "db_persist" {
+                self.out.DBPersist = true
+            }
+            if option == "watch" {
+                self.out.Watch = true
+            }
+            if option == "nowatch" {
+                self.out.Watch = false
+            }
+        }
+    }
+
+    fn assignWrite(&self, rules Rules, rule i32, &device Device, one term) void {
+        const where = rules.files.At(rule) + ":" + format.I64(rules.Line(rule)) + ": "
+        if one.code == 65 {
+            const name = self.format(&device, one.braced)
+            const written = device.WriteAttr(name, self.format(&device, one.value))
+            match written {
+                Ok: {}
+                Err(reason): self.out.Errors.Append(where + "ATTR{" + one.braced + "}: " + reason)
+            }
+            return
+        }
+        const name = texts.Replace(self.format(&device, one.braced), ".", "/")
+        var scratch = NewDevice("/proc/sys", "")
+        const written = scratch.WriteAttr(name, self.format(&device, one.value))
+        match written {
+            Ok: {}
+            Err(reason): self.out.Errors.Append(where + "SYSCTL{" + one.braced + "}: " + reason)
+        }
+    }
+
+    // Carries out one token of a rule that sets something.
+    fn assign(&self, rules Rules, rule i32, &device Device, one term) void {
+        const code = one.code
+        if code == 110 {
+            if !self.out.final("NAME", one.op) {
+                self.out.Name = self.format(&device, one.value)
+            }
+            return
+        }
+        if code == 108 {
+            self.assignLink(&device, one)
+            return
+        }
+        if code == 111 {
+            if !self.out.final("OWNER", one.op) {
+                self.out.Owner = self.format(&device, one.value)
+            }
+            return
+        }
+        if code == 103 {
+            if !self.out.final("GROUP", one.op) {
+                self.out.Group = self.format(&device, one.value)
+            }
+            return
+        }
+        if code == 109 {
+            if self.out.final("MODE", one.op) return
+            const mode = octal(self.format(&device, one.value))
+            if mode >= 0 {
+                self.out.Mode = mode
+                self.out.ModeSet = true
+            }
+            return
+        }
+        self.assignOther(rules, rule, &device, one)
+    }
+
+    fn assignOther(&self, rules Rules, rule i32, &device Device, one term) void {
+        const code = one.code
+        if code == 101 {
+            self.assignEnv(&device, one)
+        }
+        if code == 116 {
+            self.assignTag(&device, one)
+        }
+        if code == 65 || code == 83 {
+            self.assignWrite(rules, rule, &device, one)
+        }
+        if code == 120 {
+            self.assignRun(&device, one)
+        }
+        if code == 73 {
+            // What an import finds or not changes nothing here.
+            discard self.importValues(&device, one)
+        }
+        if code == 79 {
+            self.assignOptions(&device, one)
+        }
+    }
+
+    // Applies one rule: every token that compares must hold, then every
+    // token that sets is carried out. Tokens about the devices above
+    // are checked together, once.
+    fn matches(&self, rules Rules, rule i32, first i64, count i64, &device Device) bool {
+        self.escape = 0
+        var parentChecked = false
+        var offset i64 = 0
+        while offset < count {
+            const at = first + offset
+            offset += 1
+            if parentCode(codeAt(rules, at)) {
+                if parentChecked continue
+                parentChecked = true
+                if !self.matchParent(rules, first, count, &device) return false
+                continue
+            }
+            const op = opNumber(rules, at)
+            if op > 1 continue
+            const quick = quickly(rules, at, op, device)
+            if quick == 0 return false
+            if quick == 1 continue
+            if !self.holds(&device, termAt(rules, at)) return false
+        }
+        offset = 0
+        while offset < count {
+            const at = first + offset
+            offset += 1
+            if opNumber(rules, at) > 1 {
+                self.assign(rules, rule, &device, termAt(rules, at))
+            }
+        }
+        true
+    }
+}
+
+fn verdict(op u64, equal bool) i32 {
+    if (op == 0) == equal return 1
+    0
+}
+
+// Checks a token that compares a field of the device with a plain
+// value, where the value lies: 1 when it holds, 0 when it does not, and
+// -1 for a token that needs more than that.
+fn quickly(rules Rules, at i64, op u64, device Device) i32 {
+    const place = offset64(at)
+    if texts.ByteAt(rules.kinds, place) != 76 return -1
+    const code = texts.ByteAt(rules.codes, place)
+    const token = index32(at)
+    if code == 115 return verdict(op, rules.values.Is(token, device.Subsystem))
+    if code == 97 return verdict(op, rules.values.Is(token, device.Action))
+    if code == 107 return verdict(op, rules.values.Is(token, device.SysName))
+    if code == 100 return verdict(op, rules.values.Is(token, device.Driver))
+    if code == 112 return verdict(op, rules.values.Is(token, device.DevPath))
+    - 1
+}
+
+// Applies the rules to a device, in order, following each `GOTO` of a
+// rule that matched, and returns what they decided.
+fn Apply(rules Rules, &device Device, around Host) Outcome {
+    var state = evaluation {
+        host = copyHost(around)
+        out = newOutcome()
+        result = ""
+        escape = 0
+        replaceWhite = false
+    }
+    var rule = 0
+    var first i64 = 0
+    const last = rules.Len()
+    while rule < last {
+        const count = rules.Tokens(rule)
+        const matched = state.matches(rules, rule, first, count, &device)
+        var target i64 = -1
+        if matched {
+            target = rules.GotoAt(rule)
+        }
+        if target >= 0 {
+            rule = index32(target)
+            first = rules.First(rule)
+        } else {
+            rule += 1
+            first += count
+        }
+    }
+    const evaluation { host out result escape replaceWhite } = state
+    out
+}

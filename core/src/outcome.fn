@@ -1,0 +1,152 @@
+package sinty.devd
+
+import std.text
+import texts
+
+// What the rules decide for a device.
+struct Outcome {
+    // Names a network interface, or a device node.
+    Name String
+    Owner String
+    Group String
+    Mode i64
+    ModeSet bool
+    // Lists the programs to run once the device is set up.
+    Run texts.List
+    RunBuiltin texts.List
+    StaticNodes texts.List
+    LinkPriority i64
+    DBPersist bool
+    Watch bool
+    Errors texts.List
+    // Names what a `:=` settled, a space before and after each.
+    finals String
+}
+
+fn newOutcome() Outcome {
+    Outcome {
+        Name = ""
+        Owner = ""
+        Group = ""
+        Mode = 0
+        ModeSet = false
+        Run = texts.NewList()
+        RunBuiltin = texts.NewList()
+        StaticNodes = texts.NewList()
+        LinkPriority = 0
+        DBPersist = false
+        Watch = false
+        Errors = texts.NewList()
+        finals = " "
+    }
+}
+
+methods Outcome {
+    // Reports whether a key was settled by `:=` before, and settles it
+    // when this operator is one.
+    fn final(&self, key String, op u64) bool {
+        if text.Contains(self.finals, " " + key + " ") return true
+        if op == 5 {
+            self.finals += key + " "
+        }
+        false
+    }
+}
+
+// What the rules need from the program that applies them.
+struct Host {
+    // Names the directory of the device database.
+    Run String
+    // Names the directory programs without a path are looked for in.
+    HelperDir String
+    // Limits how long a program may run, in milliseconds.
+    Timeout u64
+    // Names the hardware database; empty when there is none.
+    HWDB String
+    // Makes every builtin and every program fail, for rules that are
+    // tried without touching the system.
+    Dry bool
+}
+
+// Describes the surroundings of a running system.
+fn NewHost() Host {
+    Host {
+        Run = "/run/udev"
+        HelperDir = "/usr/lib/udev"
+        Timeout = 30000
+        HWDB = ""
+        Dry = false
+    }
+}
+
+fn copyHost(host Host) Host {
+    Host {
+        Run = text.Copy(host.Run)
+        HelperDir = text.Copy(host.HelperDir)
+        Timeout = host.Timeout
+        HWDB = text.Copy(host.HWDB)
+        Dry = host.Dry
+    }
+}
+
+// Splits a command into its arguments, at blanks outside quotes.
+fn SplitArgs(command String) texts.List {
+    var out = texts.NewList()
+    var current = ""
+    var quote u64 = 0
+    var inWord = false
+    const size = text.ByteLen(command)
+    var index u64 = 0
+    while index < size {
+        const code = texts.ByteAt(command, index)
+        const piece = texts.Slice(command, index, index + 1)
+        index += 1
+        if quote != 0 {
+            if code == quote {
+                quote = 0
+            } else {
+                current += piece
+            }
+            continue
+        }
+        if code == 39 || code == 34 {
+            quote = code
+            inWord = true
+            continue
+        }
+        if code == 32 || code == 9 {
+            if inWord {
+                out.Append(text.Copy(current))
+                current = ""
+                inWord = false
+            }
+            continue
+        }
+        current += piece
+        inWord = true
+    }
+    if inWord {
+        out.Append(text.Copy(current))
+    }
+    out
+}
+
+// Writes a path with its control characters as `\xNN`.
+fn escapePath(path String) String {
+    var out = ""
+    const size = text.ByteLen(path)
+    var start u64 = 0
+    var index u64 = 0
+    while index < size {
+        const code = texts.ByteAt(path, index)
+        if code < 32 || code == 127 {
+            const digits = "0123456789abcdef"
+            out += texts.Slice(path, start, index) + "\\x" +
+                texts.Slice(digits, code >> 4, (code >> 4) + 1) +
+                texts.Slice(digits, code & 15, (code & 15) + 1)
+            start = index + 1
+        }
+        index += 1
+    }
+    out + texts.Slice(path, start, size)
+}

@@ -27,30 +27,14 @@ fn dumped(set Rules) String {
             texts.Quoted(set.gotos.At(rule)) + " at=" + format.I64(set.GotoAt(rule)) + "\n"
         var token = set.First(rule)
         const end = token + set.Tokens(rule)
-        var at = 0
-        var left = token
-        while left > 0 {
-            at += 1
-            left -= 1
-        }
         while token < end {
-            var op u64 = texts.ByteAt(set.ops, positive(token)) - 48
+            const at = index32(token)
+            const op = texts.ByteAt(set.ops, offset64(token)) - 48
             out += "  " + set.keys.At(at) + "{" + set.attrs.At(at) + "} " + opText(op) + " " +
                 texts.Quoted(set.values.At(at)) + "\n"
             token += 1
-            at += 1
         }
         rule += 1
-    }
-    out
-}
-
-fn positive(value i64) u64 {
-    var out u64 = 0
-    var left = value
-    while left > 0 {
-        out += 1
-        left -= 1
     }
     out
 }

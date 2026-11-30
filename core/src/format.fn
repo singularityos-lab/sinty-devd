@@ -1,0 +1,195 @@
+package sinty.devd
+
+import std.format
+import std.text
+import texts
+
+// The rules as they are applied to one device.
+struct evaluation {
+    host Host
+    out Outcome
+    // Holds what the last `PROGRAM` printed.
+    result String
+    // Tells how values are escaped: 0 unset, 1 replace, 2 none.
+    escape i32
+    replaceWhite bool
+}
+
+fn longCode(name String) u64 {
+    if name == "devnode" || name == "tempnode" return 78
+    if name == "attr" || name == "sysfs" return 115
+    if name == "env" return 69
+    if name == "kernel" return 107
+    if name == "number" return 110
+    if name == "driver" return 100
+    if name == "devpath" return 112
+    if name == "id" return 98
+    if name == "major" return 77
+    if name == "minor" return 109
+    if name == "result" return 99
+    if name == "parent" return 80
+    if name == "name" return 68
+    if name == "links" return 76
+    if name == "root" return 114
+    if name == "sys" return 83
+    0
+}
+
+fn withoutDev(node String) String {
+    if text.StartsWith(node, "/dev/") return texts.Slice(node, 5, text.ByteLen(node))
+    text.Copy(node)
+}
+
+fn numberText(value i64) String {
+    if value < 0 return ""
+    format.I64(value)
+}
+
+methods evaluation {
+    fn resultField(self, argument String) String {
+        if argument == "" return text.Copy(self.result)
+        const fields = texts.Fields(self.result)
+        const plus = text.EndsWith(argument, "+")
+        var digits = text.Copy(argument)
+        if plus {
+            digits = texts.Slice(argument, 0, text.ByteLen(argument) - 1)
+        }
+        const wanted = wholeNumber(digits)
+        if !hasNumber(digits) || wanted < 1 return ""
+        var at = index32(wanted - 1)
+        if at >= fields.Len() return ""
+        if !plus return fields.At(at)
+        var out = fields.At(at)
+        at += 1
+        while at < fields.Len() {
+            out += " " + fields.At(at)
+            at += 1
+        }
+        out
+    }
+
+    fn attributeOf(self, &device Device, argument String) String {
+        if argument == "" return ""
+        if text.StartsWith(argument, "[") return device.ForeignAttr(argument)
+        var position = 0
+        while position < device.Depth() {
+            const read = device.AttrAt(position, argument)
+            if read.found return text.Copy(read.value)
+            position += 1
+        }
+        ""
+    }
+
+    fn links(self, device Device) String {
+        var out = texts.NewList()
+        const sorted = device.SortedLinks()
+        var index = 0
+        while index < sorted.Len() {
+            out.Append(withoutDev(sorted.At(index)))
+            index += 1
+        }
+        texts.Join(out, " ")
+    }
+
+    fn nearestBus(self, &device Device) String {
+        var position = 1
+        while position < device.Depth() {
+            if device.chainSubsystems.At(position) != "" return device.chainNames.At(position)
+            position += 1
+        }
+        ""
+    }
+
+    fn parentNode(self, &device Device) String {
+        if device.Depth() < 2 return ""
+        withoutDev(device.chainNodes.At(1))
+    }
+
+    // Returns what a format code stands for.
+    fn expand(self, &device Device, code u64, argument String) String {
+        if code == 107 return text.Copy(device.SysName)
+        if code == 110 return device.SysNum()
+        if code == 100 return text.Copy(device.Driver)
+        if code == 112 return text.Copy(device.DevPath)
+        if code == 98 return self.nearestBus(&device)
+        if code == 77 return numberText(device.Major)
+        if code == 109 return numberText(device.Minor)
+        if code == 99 return self.resultField(argument)
+        if code == 80 return self.parentNode(&device)
+        if code == 78 return text.Copy(device.DevNode)
+        if code == 68 {
+            if self.out.Name != "" return text.Copy(self.out.Name)
+            return withoutDev(device.DevNode)
+        }
+        if code == 76 return self.links(device)
+        if code == 114 return "/dev"
+        if code == 83 return text.Copy(device.Sys)
+        if code == 69 return device.Props.Get(argument)
+        if code == 115 return self.attributeOf(&device, argument)
+        "%" + texts.FromCode(code)
+    }
+
+    // Replaces the `%x`, `%x{argument}` and `$name{argument}` codes of
+    // a value with what they stand for on the device.
+    fn format(self, &device Device, value String) String {
+        if !text.Contains(value, "%") && !text.Contains(value, "$") return text.Copy(value)
+        var out = ""
+        const size = text.ByteLen(value)
+        var index u64 = 0
+        while index < size {
+            const mark = texts.ByteAt(value, index)
+            if mark != 37 && mark != 36 {
+                out += texts.Slice(value, index, index + 1)
+                index += 1
+                continue
+            }
+            if index + 1 < size && texts.ByteAt(value, index + 1) == mark {
+                out += texts.Slice(value, index, index + 1)
+                index += 2
+                continue
+            }
+            var code u64 = 0
+            if mark == 36 {
+                var end = index + 1
+                while end < size && texts.ByteAt(value, end) >= 97 && texts.ByteAt(value, end) <= 122 {
+                    end += 1
+                }
+                code = longCode(texts.Slice(value, index + 1, end))
+                if code == 0 {
+                    out += "$"
+                    index += 1
+                    continue
+                }
+                index = end - 1
+            } else {
+                if index + 1 >= size {
+                    out += "%"
+                    index += 1
+                    continue
+                }
+                code = texts.ByteAt(value, index + 1)
+                index += 1
+            }
+            var argument = ""
+            if index + 1 < size && texts.ByteAt(value, index + 1) == 123 {
+                const closing = text.Find(texts.Slice(value, index + 1, size), "}")
+                match closing {
+                    None: {}
+                    Some(end): {
+                        if end > 0 {
+                            argument = texts.Slice(value, index + 2, index + 1 + end)
+                            index += end + 1
+                        }
+                    }
+                }
+            }
+            var expanded = self.expand(&device, code, argument)
+            if self.replaceWhite {
+                expanded = texts.Join(texts.Fields(expanded), "_")
+            }
+            out += expanded
+            index += 1
+        }
+        out
+    }
+}

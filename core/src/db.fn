@@ -1,0 +1,214 @@
+package sinty.devd
+
+import std.format
+import std.fs
+import std.parse
+import std.text
+import sysfiles
+import texts
+
+// Reports whether a property comes from the kernel with every event and
+// so is not kept in the database.
+fn kernelKey(name String) bool {
+    const known = " ACTION DEVPATH SUBSYSTEM SEQNUM DEVNAME DEVTYPE MAJOR MINOR DRIVER IFINDEX " +
+        "INTERFACE MODALIAS DEVMODE DEVUID DEVGID SYNTH_UUID PRODUCT TYPE NAME PHYS UNIQ PROP " +
+        "EV KEY REL ABS MSC SW LED SND FF BUSNUM DEVNUM PCI_CLASS PCI_ID PCI_SUBSYS_ID " +
+        "PCI_SLOT_NAME DISKSEQ PARTN PARTNAME HID_ID HID_NAME HID_PHYS HID_UNIQ "
+    text.Contains(known, " " + name + " ")
+}
+
+fn derivedKey(name String) bool {
+    name == "DEVLINKS" || name == "TAGS" || name == "CURRENT_TAGS" || name == "USEC_INITIALIZED"
+}
+
+// Writes what is known about a device where programs that use libudev
+// look for it: its links, the priority of its links, when it was set
+// up, the properties the rules gave it and its tags.
+fn dbWrite(run String, device Device, initialized i64, linkPriority i64) Result<void, String> {
+    var content = ""
+    const links = device.SortedLinks()
+    var index = 0
+    while index < links.Len() {
+        content += "S:" + withoutDev(links.At(index)) + "\n"
+        index += 1
+    }
+    if linkPriority != 0 {
+        content += "L:" + format.I64(linkPriority) + "\n"
+    }
+    content += "I:" + format.I64(initialized) + "\n"
+    const names = device.Props.SortedNames()
+    index = 0
+    while index < names.Len() {
+        const name = names.At(index)
+        index += 1
+        if kernelKey(name) || derivedKey(name) continue
+        content += "E:" + name + "=" + device.Props.Get(name) + "\n"
+    }
+    const tags = device.SortedTags()
+    index = 0
+    while index < tags.Len() {
+        content += "G:" + tags.At(index) + "\n"
+        index += 1
+    }
+    index = 0
+    while index < tags.Len() {
+        content += "Q:" + tags.At(index) + "\n"
+        index += 1
+    }
+    content += "V:1\n"
+    const id = device.ID()
+    sysfiles.WriteAtomic(run + "/data/" + id, content, 420) else reason {
+        return .Err(reason)
+    }
+    index = 0
+    while index < tags.Len() {
+        const marker = run + "/tags/" + tags.At(index) + "/" + id
+        index += 1
+        if sysfiles.Exists(marker) continue
+        sysfiles.WriteAtomic(marker, "", 292) else reason {
+            return .Err(reason)
+        }
+    }
+    .Ok
+}
+
+// What the database holds about a device.
+struct record {
+    props sysfiles.Settings
+    tags texts.List
+    links texts.List
+    initialized i64
+    found bool
+}
+
+// Reads what the database holds about a device.
+fn dbRead(run String, id String) record {
+    var read = record {
+        props = sysfiles.NoSettings()
+        tags = texts.NewList()
+        links = texts.NewList()
+        initialized = 0
+        found = false
+    }
+    const content = fs.ReadTextSync(run + "/data/" + id, 16777216) else {
+        return read
+    }
+    read.found = true
+    const lines = texts.Split(content, 10)
+    var index = 0
+    while index < lines.Len() {
+        const line = lines.At(index)
+        index += 1
+        if text.ByteLen(line) < 2 || texts.ByteAt(line, 1) != 58 continue
+        const kind = texts.ByteAt(line, 0)
+        const value = texts.Slice(line, 2, text.ByteLen(line))
+        if kind == 69 {
+            const halves = texts.Cut(value, "=")
+            if halves.Found {
+                read.props.Set(halves.Before, halves.After)
+            }
+        }
+        if kind == 71 {
+            read.tags.Append(text.Copy(value))
+        }
+        if kind == 83 {
+            read.links.Append("/dev/" + value)
+        }
+        if kind == 73 {
+            const number = parse.I64(value)
+            match number {
+                Ok(usec): {
+                    read.initialized = usec
+                }
+                Err(error): {
+                    read.initialized = 0
+                }
+            }
+        }
+    }
+    read
+}
+
+// Forgets a device.
+fn dbRemove(run String, device Device) void {
+    const id = device.ID()
+    // A device that was never recorded leaves nothing to remove.
+    discard fs.RemoveFile(run + "/data/" + id)
+    const tags = sysfiles.Children(run + "/tags")
+    var index = 0
+    while index < tags.Len() {
+        // As above.
+        discard fs.RemoveFile(run + "/tags/" + tags.At(index) + "/" + id)
+        index += 1
+    }
+}
+
+// Takes one property of a device from the database; false when the
+// database does not hold it.
+fn importDB(run String, &device Device, key String) bool {
+    const content = fs.ReadTextSync(run + "/data/" + device.ID(), 16777216) else {
+        return false
+    }
+    const lines = texts.Split(content, 10)
+    var index = 0
+    while index < lines.Len() {
+        const line = lines.At(index)
+        index += 1
+        if !text.StartsWith(line, "E:") continue
+        const halves = texts.Cut(texts.Slice(line, 2, text.ByteLen(line)), "=")
+        if halves.Found && halves.Before == key {
+            device.Props.Set(halves.Before, halves.After)
+            return true
+        }
+    }
+    false
+}
+
+// Adds what the database holds about a device to it, without replacing
+// what it already has.
+fn loadDB(run String, &device Device) void {
+    const content = fs.ReadTextSync(run + "/data/" + device.ID(), 16777216) else {
+        return
+    }
+    const lines = texts.Split(content, 10)
+    var index = 0
+    while index < lines.Len() {
+        const line = lines.At(index)
+        index += 1
+        const rest = texts.Slice(line, 2, text.ByteLen(line))
+        if text.StartsWith(line, "E:") {
+            const halves = texts.Cut(rest, "=")
+            if halves.Found && !device.Props.Has(halves.Before) {
+                device.Props.Set(halves.Before, halves.After)
+            }
+        }
+        if text.StartsWith(line, "G:") {
+            device.addTag(rest)
+        }
+    }
+}
+
+// Takes `NAME=value` lines a program printed as properties of a device.
+fn importLines(&device Device, content String) void {
+    const lines = texts.Split(content, 10)
+    var index = 0
+    while index < lines.Len() {
+        const halves = texts.Cut(texts.Trim(lines.At(index)), "=")
+        index += 1
+        if !halves.Found || halves.Before == "" continue
+        device.Props.Set(halves.Before, unquotedEnds(halves.After))
+    }
+}
+
+// Drops the quotes a value starts and ends with, however many.
+fn unquotedEnds(value String) String {
+    var start u64 = 0
+    var end = text.ByteLen(value)
+    while start < end && (texts.ByteAt(value, start) == 34 || texts.ByteAt(value, start) == 39) {
+        start += 1
+    }
+    while end > start && (texts.ByteAt(value, end - 1) == 34 || texts.ByteAt(value, end - 1) == 39) {
+        end -= 1
+    }
+    texts.Slice(value, start, end)
+}

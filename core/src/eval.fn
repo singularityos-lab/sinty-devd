@@ -1,0 +1,402 @@
+package sinty.devd
+
+import linux
+import std.fs
+import std.text
+import texts
+
+fn compare(op u64, value String, pattern String) bool {
+    const matched = Glob(pattern, value)
+    if op == 1 return !matched
+    matched
+}
+
+// Tells whether the machine is a virtual one: `vm` or `none`.
+fn virt() String {
+    const vendor = fs.ReadTextSync("/sys/class/dmi/id/sys_vendor", 4096)
+    match vendor {
+        Ok(content): {
+            const lower = texts.Lower(content)
+            const names = texts.Fields("qemu kvm vmware virtualbox innotek microsoft xen")
+            var index = 0
+            while index < names.Len() {
+                if text.Contains(lower, names.At(index)) return "vm"
+                index += 1
+            }
+        }
+        Err(error): {}
+    }
+    const processors = fs.ReadTextSync("/proc/cpuinfo", 16777216) else {
+        return "none"
+    }
+    if text.Contains(processors, " hypervisor") return "vm"
+    "none"
+}
+
+fn octal(value String) i64 {
+    const size = text.ByteLen(value)
+    if size == 0 || size > 10 return -1
+    var out i64 = 0
+    var index u64 = 0
+    while index < size {
+        const code = texts.ByteAt(value, index)
+        if code < 48 || code > 55 return -1
+        out = out * 8
+        var digit = code - 48
+        while digit > 0 {
+            out += 1
+            digit -= 1
+        }
+        index += 1
+    }
+    out
+}
+
+// One token of a rule, taken out of the rules for the time it is used.
+struct term {
+    // Holds the letter the key is kept as.
+    code u64
+    braced String
+    op u64
+    value String
+}
+
+fn termAt(rules Rules, position i64) term {
+    const token = index32(position)
+    const at = offset64(position)
+    term {
+        code = texts.ByteAt(rules.codes, at)
+        braced = rules.attrs.At(token)
+        op = texts.ByteAt(rules.ops, at) - 48
+        value = rules.values.At(token)
+    }
+}
+
+// Reports whether a value holds nothing a device has to fill in.
+fn plain(value String) bool {
+    !text.Contains(value, "%") && !text.Contains(value, "$")
+}
+
+// Returns the letter the key of a token is kept as.
+fn codeAt(rules Rules, position i64) u64 {
+    texts.ByteAt(rules.codes, offset64(position))
+}
+
+// Returns the number of the operator of a token.
+fn opNumber(rules Rules, position i64) u64 {
+    texts.ByteAt(rules.ops, offset64(position)) - 48
+}
+
+// Reports whether a key letter is one of those that look at the devices
+// above: KERNELS, SUBSYSTEMS, DRIVERS, ATTRS or TAGS.
+fn parentCode(code u64) bool {
+    code == 75 || code == 85 || code == 68 || code == 82 || code == 71
+}
+
+// Runs a program the rules name and returns what it printed; `ok` is
+// false when it could not be run or failed.
+struct printed {
+    output String
+    ok bool
+}
+
+fn runProgram(host Host, command String, device Device) printed {
+    const arguments = SplitArgs(command)
+    if host.Dry || arguments.Len() == 0 return printed { output = "" ok = false }
+    var program = arguments.At(0)
+    if !text.StartsWith(program, "/") {
+        program = host.HelperDir + "/" + program
+    }
+    var vector = ""
+    var index = 0
+    while index < arguments.Len() {
+        vector += arguments.At(index) + "\0"
+        index += 1
+    }
+    var tool = linux.NewTool(program, vector)
+    tool.Timeout = host.Timeout
+    tool.Split = true
+    tool.Environment = environmentOf(device)
+    const ended = linux.RunTool(tool) else {
+        return printed { output = "" ok = false }
+    }
+    printed { output = text.Copy(ended.Output) ok = ended.Succeeded() }
+}
+
+// Writes the properties of a device as the environment of a program.
+fn environmentOf(device Device) String {
+    var out = "PATH=/usr/sbin:/usr/bin:/sbin:/bin\0"
+    var index = 0
+    while index < device.Props.Len() {
+        const name = device.Props.NameAt(index)
+        out += name + "=" + device.Props.Get(name) + "\0"
+        index += 1
+    }
+    out
+}
+
+// Reports whether no device of the chain has the attribute an `ATTRS`
+// token asks for.
+fn lacksAttr(rules Rules, at i64, &device Device) bool {
+    const mark = texts.ByteAt(rules.attrMarks, offset64(at))
+    if mark == 126 || mark < 33 return device.Lacks(rules.attrs.At(index32(at)))
+    device.LacksNumbered(rules, mark - 33)
+}
+
+methods evaluation {
+    // Checks the tokens of a rule that look at the devices above this
+    // one: all of them must hold on one and the same device.
+    // Rules out, cheaply, a rule that asks the devices above for an
+    // attribute none of them has or a subsystem none of them is of.
+    fn parentCannot(&self, rules Rules, first i64, count i64, &device Device) bool {
+        var offset i64 = 0
+        while offset < count {
+            const at = first + offset
+            offset += 1
+            if opNumber(rules, at) != 0 continue
+            const code = codeAt(rules, at)
+            if code == 82 && lacksAttr(rules, at, &device) return true
+            const literal = texts.ByteAt(rules.kinds, offset64(at)) == 76
+            if code == 85 && literal && device.OutsideOf(rules.values.At(index32(at))) {
+                return true
+            }
+        }
+        false
+    }
+
+    fn matchParent(&self, rules Rules, first i64, count i64, &device Device) bool {
+        if self.parentCannot(rules, first, count, &device) return false
+        var position = 0
+        while position < device.Depth() {
+            var ok = true
+            var offset i64 = 0
+            while offset < count && ok {
+                const at = first + offset
+                offset += 1
+                if !parentCode(codeAt(rules, at)) continue
+                const one = termAt(rules, at)
+                if one.code == 71 {
+                    const tagged = position == 0 && device.hasTag(self.format(&device, one.value))
+                    if (one.op == 0) != tagged {
+                        ok = false
+                    }
+                    continue
+                }
+                var value = ""
+                var exists = true
+                if one.code == 75 {
+                    value = device.chainNames.At(position)
+                }
+                if one.code == 85 {
+                    value = device.chainSubsystems.At(position)
+                }
+                if one.code == 68 {
+                    value = device.chainDrivers.At(position)
+                }
+                if one.code == 82 {
+                    const read = device.AttrAt(position, one.braced)
+                    value = text.Copy(read.value)
+                    exists = read.found
+                }
+                if !exists {
+                    if one.op == 0 {
+                        ok = false
+                    }
+                    continue
+                }
+                if !compare(one.op, value, self.format(&device, one.value)) {
+                    ok = false
+                }
+            }
+            if ok return true
+            position += 1
+        }
+        false
+    }
+
+    fn matchAttribute(&self, &device Device, one term) bool {
+        var value = ""
+        var found = false
+        if one.code == 83 {
+            const path = "/proc/sys/" + texts.Replace(one.braced, ".", "/")
+            const read = fs.ReadTextSync(path, 65536)
+            match read {
+                Ok(content): {
+                    value = texts.Trim(content)
+                    found = true
+                }
+                Err(error): {}
+            }
+        } else {
+            const name = self.format(&device, one.braced)
+            if text.StartsWith(name, "[") {
+                value = device.ForeignAttr(name)
+                found = value != ""
+            } else {
+                const read = device.Attr(name)
+                value = text.Copy(read.value)
+                found = read.found
+            }
+        }
+        if !found return one.op == 1
+        compare(one.op, value, self.format(&device, one.value))
+    }
+
+    fn matchTest(&self, &device Device, one term) bool {
+        var path = self.format(&device, one.value)
+        if !text.StartsWith(path, "/") {
+            path = device.SysPath() + "/" + path
+        }
+        const status = linux.Status(path)
+        var exists = false
+        match status {
+            Ok(found): {
+                exists = true
+                const mode = octal(one.braced)
+                if one.braced != "" && mode >= 0 {
+                    exists = (signedMode(found.Mode & 511) & mode) != 0
+                }
+            }
+            Err(error): {}
+        }
+        exists == (one.op == 0)
+    }
+
+    fn matchLink(&self, &device Device, one term) bool {
+        const wanted = self.format(&device, one.value)
+        var found = false
+        var index = 0
+        while index < device.Links.Len() && !found {
+            found = Glob(wanted, withoutDev(device.Links.At(index)))
+            index += 1
+        }
+        found == (one.op == 0)
+    }
+
+    fn matchEnv(&self, &device Device, one term) bool {
+        const wanted = self.format(&device, one.value)
+        if !device.Props.Has(one.braced) return (one.op == 1) == (wanted != "")
+        compare(one.op, device.Props.Get(one.braced), wanted)
+    }
+
+    fn matchProgram(&self, &device Device, one term) bool {
+        const ran = runProgram(self.host, self.format(&device, one.value), device)
+        if !ran.ok return one.op == 1
+        var end = text.ByteLen(ran.output)
+        while end > 0 && texts.ByteAt(ran.output, end - 1) == 10 {
+            end -= 1
+        }
+        self.result = texts.Slice(ran.output, 0, end)
+        one.op == 0
+    }
+
+    fn matchConst(&self, &device Device, one term) bool {
+        var value = ""
+        if one.braced == "arch" {
+            value = "x86-64"
+        }
+        if one.braced == "virt" {
+            value = virt()
+        }
+        compare(one.op, value, self.format(&device, one.value))
+    }
+
+    // Compares a field of the device with the pattern of a token.
+    fn simple(&self, &device Device, one term, wanted String) bool {
+        const code = one.code
+        if code == 97 return compare(one.op, device.Action, wanted)
+        if code == 115 return compare(one.op, device.Subsystem, wanted)
+        if code == 107 return compare(one.op, device.SysName, wanted)
+        if code == 100 return compare(one.op, device.Driver, wanted)
+        if code == 112 return compare(one.op, device.DevPath, wanted)
+        if code == 116 return device.hasTag(wanted) == (one.op == 0)
+        if code == 110 return compare(one.op, self.out.Name, wanted)
+        if code == 114 return compare(one.op, self.result, wanted)
+        true
+    }
+
+    // Checks one token of a rule against the device.
+    fn holds(&self, &device Device, one term) bool {
+        const code = one.code
+        if code == 65 || code == 83 return self.matchAttribute(&device, one)
+        if code == 101 return self.matchEnv(&device, one)
+        if code == 84 return self.matchTest(&device, one)
+        if code == 108 return self.matchLink(&device, one)
+        if code == 80 return self.matchProgram(&device, one)
+        if code == 99 return self.matchConst(&device, one)
+        if code == 73 return self.importValues(&device, one) == (one.op == 0)
+        if plain(one.value) return self.simple(&device, one, one.value)
+        const wanted = self.format(&device, one.value)
+        self.simple(&device, one, wanted)
+    }
+
+    fn importParent(&self, &device Device, pattern String) bool {
+        if device.Depth() < 2 return false
+        const read = FromSyspath(device.Sys, device.chainPaths.At(1)) else {
+            return false
+        }
+        var above = read
+        loadDB(self.host.Run, &above)
+        var found = false
+        var index = 0
+        while index < above.Props.Len() {
+            const name = above.Props.NameAt(index)
+            index += 1
+            if Glob(pattern, name) {
+                device.Props.Set(name, above.Props.Get(name))
+                found = true
+            }
+        }
+        found
+    }
+
+    fn importCommandLine(&self, &device Device, wanted String) bool {
+        const content = fs.ReadTextSync("/proc/cmdline", 65536) else {
+            return false
+        }
+        const fields = texts.Fields(content)
+        var index = 0
+        while index < fields.Len() {
+            const halves = texts.Cut(fields.At(index), "=")
+            index += 1
+            if halves.Before != wanted continue
+            var value = text.Copy(halves.After)
+            if !halves.Found {
+                value = "1"
+            }
+            device.Props.Set(wanted, value)
+            return true
+        }
+        false
+    }
+
+    // Takes properties from somewhere else into the device: a builtin,
+    // a program, a file, the database, the device above or the command
+    // line of the kernel.
+    fn importValues(&self, &device Device, one term) bool {
+        const value = self.format(&device, one.value)
+        const source = text.Copy(one.braced)
+        if source == "builtin" return runBuiltin(self.host, value, &device)
+        if source == "program" {
+            const ran = runProgram(self.host, value, device)
+            if !ran.ok return false
+            importLines(&device, ran.output)
+            return true
+        }
+        if source == "file" {
+            const content = fs.ReadTextSync(value, 16777216) else {
+                return false
+            }
+            importLines(&device, content)
+            return true
+        }
+        if source == "db" return importDB(self.host.Run, &device, value)
+        if source == "parent" return self.importParent(&device, value)
+        if source == "cmdline" return self.importCommandLine(&device, value)
+        false
+    }
+}
+
+fn signedMode(value u32) i64 {
+    i64.From(value)
+}

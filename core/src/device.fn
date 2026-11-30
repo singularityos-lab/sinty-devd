@@ -1,0 +1,563 @@
+package sinty.devd
+
+import linux
+import std.bytes
+import std.format
+import std.fs
+import std.parse
+import std.text
+import sysfiles
+import texts
+
+// A device as the kernel describes it, with what the rules add to it.
+struct Device {
+    // Names the directory the kernel lists devices in.
+    Sys String
+    // Holds the path of the device under it.
+    DevPath String
+    Action String
+    Subsystem String
+    DevType String
+    Driver String
+    SysName String
+    // Names the device node, with `/dev/` before it; empty without one.
+    DevNode String
+    // Hold the numbers of the device node; -1 without them.
+    Major i64
+    Minor i64
+    // Holds the index of a network interface; 0 when it is not one.
+    IfIndex i64
+    Seqnum u64
+    Props sysfiles.Settings
+    Tags texts.List
+    Links texts.List
+    // Lists the device and the devices above it, nearest first: their
+    // paths, names, subsystems, types, drivers and nodes.
+    chainPaths texts.List
+    chainNames texts.List
+    chainSubsystems texts.List
+    chainTypes texts.List
+    chainDrivers texts.List
+    chainNodes texts.List
+    chained bool
+    // Holds the attributes read so far, each under the position of its
+    // device in the chain, a NUL byte and its name.
+    attrKeys texts.List
+    attrValues texts.List
+    attrFound String
+    // Name the attributes no device of the chain has, and the ones at
+    // least one has.
+    nowhere texts.List
+    somewhere texts.List
+    // Holds the same answer for the attributes the rules number, one
+    // byte each: `?` not asked yet, `n` nowhere, `s` somewhere.
+    numbered String
+}
+
+fn baseOf(path String) String {
+    sysfiles.Base(path)
+}
+
+fn sysName(devPath String) String {
+    texts.Replace(baseOf(devPath), "!", "/")
+}
+
+// Creates a device with nothing known but its path.
+fn NewDevice(sys String, devPath String) Device {
+    Device {
+        Sys = text.Copy(sys)
+        DevPath = text.Copy(devPath)
+        Action = ""
+        Subsystem = ""
+        DevType = ""
+        Driver = ""
+        SysName = sysName(devPath)
+        DevNode = ""
+        Major = -1
+        Minor = -1
+        IfIndex = 0
+        Seqnum = 0
+        Props = sysfiles.NoSettings()
+        Tags = texts.NewList()
+        Links = texts.NewList()
+        chainPaths = texts.NewList()
+        chainNames = texts.NewList()
+        chainSubsystems = texts.NewList()
+        chainTypes = texts.NewList()
+        chainDrivers = texts.NewList()
+        chainNodes = texts.NewList()
+        chained = false
+        attrKeys = texts.NewList()
+        attrValues = texts.NewList()
+        attrFound = ""
+        nowhere = texts.NewList()
+        somewhere = texts.NewList()
+        numbered = ""
+    }
+}
+
+fn linkBase(path String) String {
+    const target = linux.ReadLink(path) else {
+        return ""
+    }
+    baseOf(target)
+}
+
+fn wholeNumber(value String) i64 {
+    const read = parse.I64(value) else {
+        return -1
+    }
+    read
+}
+
+fn hasNumber(value String) bool {
+    const read = parse.I64(value)
+    match read {
+        Ok(number): true
+        Err(error): false
+    }
+}
+
+methods Device {
+    // Returns the directory of the device.
+    fn SysPath(self) String {
+        self.Sys + self.DevPath
+    }
+
+    fn IsBlock(self) bool {
+        self.Subsystem == "block"
+    }
+
+    // Fills the fields of the device from its properties, asking the
+    // kernel for the subsystem and the driver the properties leave out.
+    fn applyProps(&self) void {
+        if self.Props.Get("SUBSYSTEM") == "" {
+            const subsystem = linkBase(self.SysPath() + "/subsystem")
+            if subsystem != "" {
+                self.Props.Set("SUBSYSTEM", subsystem)
+            }
+        }
+        self.Subsystem = self.Props.Get("SUBSYSTEM")
+        self.DevType = self.Props.Get("DEVTYPE")
+        self.Driver = self.Props.Get("DRIVER")
+        if self.Driver == "" {
+            self.Driver = linkBase(self.SysPath() + "/driver")
+        }
+        const name = self.Props.Get("DEVNAME")
+        if name != "" {
+            self.DevNode = text.Copy(name)
+            if !text.StartsWith(name, "/dev/") {
+                self.DevNode = "/dev/" + name
+            }
+            self.Props.Set("DEVNAME", self.DevNode)
+        }
+        if hasNumber(self.Props.Get("MAJOR")) {
+            self.Major = wholeNumber(self.Props.Get("MAJOR"))
+        }
+        if hasNumber(self.Props.Get("MINOR")) {
+            self.Minor = wholeNumber(self.Props.Get("MINOR"))
+        }
+        if hasNumber(self.Props.Get("IFINDEX")) {
+            self.IfIndex = wholeNumber(self.Props.Get("IFINDEX"))
+        }
+        if self.Action == "" {
+            self.Action = self.Props.Get("ACTION")
+        }
+        self.Props.Set("DEVPATH", self.DevPath)
+    }
+
+    // Names the device the way its database file is named: `b` or `c`
+    // with the numbers of its node, `n` with the index of an interface,
+    // or `+` with its subsystem and name.
+    fn ID(self) String {
+        if self.Major >= 0 && self.Minor >= 0 && self.DevNode != "" {
+            var kind = "c"
+            if self.IsBlock() {
+                kind = "b"
+            }
+            return kind + format.I64(self.Major) + ":" + format.I64(self.Minor)
+        }
+        if self.IfIndex > 0 return "n" + format.I64(self.IfIndex)
+        "+" + self.Subsystem + ":" + texts.Replace(self.SysName, "/", "!")
+    }
+
+    // Returns the digits the name of the device ends in.
+    fn SysNum(self) String {
+        const size = text.ByteLen(self.SysName)
+        var start = size
+        while start > 0 {
+            const code = texts.ByteAt(self.SysName, start - 1)
+            if code < 48 || code > 57 break
+            start -= 1
+        }
+        texts.Slice(self.SysName, start, size)
+    }
+
+    fn hasTag(self, tag String) bool {
+        self.Tags.Contains(tag)
+    }
+
+    fn addTag(&self, tag String) void {
+        if !self.Tags.Contains(tag) {
+            self.Tags.Append(text.Copy(tag))
+        }
+    }
+
+    fn addLink(&self, link String) void {
+        if !self.Links.Contains(link) {
+            self.Links.Append(text.Copy(link))
+        }
+    }
+
+    // Lists the links to the device node, sorted.
+    fn SortedLinks(self) texts.List {
+        self.Links.Sorted()
+    }
+
+    // Lists the tags of the device, sorted.
+    fn SortedTags(self) texts.List {
+        self.Tags.Sorted()
+    }
+}
+
+// Reads `NAME=value` lines into properties.
+fn readUevent(&props sysfiles.Settings, content String) void {
+    const lines = texts.Split(content, 10)
+    var index = 0
+    while index < lines.Len() {
+        const halves = texts.Cut(lines.At(index), "=")
+        if halves.Found {
+            props.Set(halves.Before, halves.After)
+        }
+        index += 1
+    }
+}
+
+// Creates a device from what the kernel says in an event.
+fn FromUevent(sys String, event sysfiles.Settings) Result<Device, String> {
+    const path = event.Get("DEVPATH")
+    if path == "" return .Err("uevent without DEVPATH")
+    var device = NewDevice(sys, path)
+    device.Action = event.Get("ACTION")
+    var index = 0
+    while index < event.Len() {
+        const name = event.NameAt(index)
+        device.Props.Set(name, event.Get(name))
+        index += 1
+    }
+    device.applyProps()
+    const sequence = parse.U64(event.Get("SEQNUM"))
+    match sequence {
+        Ok(number): {
+            device.Seqnum = number
+        }
+        Err(error): {}
+    }
+    .Ok(device)
+}
+
+// Creates a device from what the kernel lists under its path.
+fn FromSyspath(sys String, devPath String) Result<Device, String> {
+    var device = NewDevice(sys, devPath)
+    const content = fs.ReadTextSync(sys + devPath + "/uevent", 1048576) else {
+        return .Err("open " + sys + devPath + "/uevent: cannot read the file")
+    }
+    readUevent(&device.Props, content)
+    device.Props.Set("DEVPATH", devPath)
+    const subsystem = linkBase(device.SysPath() + "/subsystem")
+    if subsystem != "" {
+        device.Props.Set("SUBSYSTEM", subsystem)
+    }
+    const driver = linkBase(device.SysPath() + "/driver")
+    if driver != "" {
+        device.Props.Set("DRIVER", driver)
+    }
+    device.applyProps()
+    .Ok(device)
+}
+
+// Turns bytes into text, with a `?` for each byte that is not ASCII
+// when they are not valid UTF-8.
+fn lossy(data bytes.Bytes) String {
+    const whole = data.Text()
+    match whole {
+        Ok(content): text.Copy(content)
+        Err(error): {
+            var out = ""
+            const size = data.Len() else {
+                return ""
+            }
+            var index u64 = 0
+            while index < size {
+                const code = data.At(index) else {
+                    return out
+                }
+                if code >= 128 || code == 0 {
+                    out += "?"
+                } else {
+                    out += texts.FromCode(code)
+                }
+                index += 1
+            }
+            out
+        }
+    }
+}
+
+// Reads the start of a file of the kernel, at most 4096 bytes. `found`
+// is false for a file that cannot be read or holds nothing.
+struct sysValue {
+    value String
+    found bool
+}
+
+fn noValue() sysValue {
+    sysValue { value = "" found = false }
+}
+
+fn readStart(path String) sysValue {
+    const descriptor = linux.OpenToRead(path) else {
+        return noValue()
+    }
+    const read = linux.ReadAt(descriptor, 0, 4096)
+    linux.CloseDescriptor(descriptor)
+    const data = read else {
+        return noValue()
+    }
+    const size = data.Len() else {
+        return noValue()
+    }
+    if size == 0 return noValue()
+    sysValue { value = lossy(data) found = true }
+}
+
+fn trimmedRight(value String) String {
+    var end = text.ByteLen(value)
+    while end > 0 {
+        const code = texts.ByteAt(value, end - 1)
+        if code != 32 && code != 9 && code != 13 && code != 10 break
+        end -= 1
+    }
+    texts.Slice(value, 0, end)
+}
+
+// Reads an attribute of a device directory: where a link points, or
+// the content of a readable file without the white space after it.
+fn readAttribute(directory String, name String) sysValue {
+    if text.Contains(name, "..") return noValue()
+    const path = directory + "/" + name
+    const status = linux.LinkStatus(path) else {
+        return noValue()
+    }
+    if status.IsSymbolicLink() {
+        const target = linux.ReadLink(path) else {
+            return noValue()
+        }
+        return sysValue { value = baseOf(target) found = true }
+    }
+    if status.IsDirectory() || (status.Mode & 292) == 0 return noValue()
+    const read = readStart(path)
+    if !read.found return noValue()
+    sysValue { value = trimmedRight(read.value) found = true }
+}
+
+methods Device {
+    // Finds the devices above this one: every directory up to the top
+    // of the device tree that the kernel describes.
+    fn chain(&self) void {
+        if self.chained return
+        self.chained = true
+        self.chainPaths.Append(text.Copy(self.DevPath))
+        self.chainNames.Append(text.Copy(self.SysName))
+        self.chainSubsystems.Append(text.Copy(self.Subsystem))
+        self.chainTypes.Append(text.Copy(self.DevType))
+        self.chainDrivers.Append(text.Copy(self.Driver))
+        self.chainNodes.Append(text.Copy(self.DevNode))
+        var path = text.Copy(self.DevPath)
+        while true {
+            path = sysfiles.Parent(path)
+            const top = path == "/" || path == "/devices" || !text.StartsWith(path, "/devices")
+            if top return
+            if !sysfiles.Exists(self.Sys + path + "/uevent") continue
+            const above = FromSyspath(self.Sys, path) else {
+                continue
+            }
+            self.chainPaths.Append(text.Copy(above.DevPath))
+            self.chainNames.Append(text.Copy(above.SysName))
+            self.chainSubsystems.Append(text.Copy(above.Subsystem))
+            self.chainTypes.Append(text.Copy(above.DevType))
+            self.chainDrivers.Append(text.Copy(above.Driver))
+            self.chainNodes.Append(text.Copy(above.DevNode))
+        }
+    }
+
+    // Counts the device and the devices above it.
+    fn Depth(&self) i32 {
+        self.chain()
+        self.chainPaths.Len()
+    }
+
+    // Reads an attribute of the device at a position of the chain, 0
+    // being the device itself. What was read once is remembered.
+    fn AttrAt(&self, position i32, name String) sysValue {
+        self.chain()
+        const key = format.I32(position) + "\0" + name
+        const known = self.attrKeys.Find(key)
+        if known >= 0 {
+            const found = texts.ByteAt(self.attrFound, unsigned(known)) == 49
+            return sysValue { value = self.attrValues.At(known) found = found }
+        }
+        const read = readAttribute(self.Sys + self.chainPaths.At(position), name)
+        self.attrKeys.Append(text.Copy(key))
+        self.attrValues.Append(text.Copy(read.value))
+        if read.found {
+            self.attrFound += "1"
+        } else {
+            self.attrFound += "0"
+        }
+        read
+    }
+
+    // Reports whether neither the device nor any device above it has an
+    // attribute. The answer is remembered by name.
+    fn Lacks(&self, name String) bool {
+        if self.nowhere.Contains(name) return true
+        if self.somewhere.Contains(name) return false
+        var position = 0
+        while position < self.Depth() {
+            if self.AttrAt(position, name).found {
+                self.somewhere.Append(text.Copy(name))
+                return false
+            }
+            position += 1
+        }
+        self.nowhere.Append(text.Copy(name))
+        true
+    }
+
+    // Reports the same for an attribute the rules number, looking the
+    // name up only the first time.
+    fn LacksNumbered(&self, rules Rules, place u64) bool {
+        if text.ByteLen(self.numbered) == 0 {
+            var blank = ""
+            var index = 0
+            while index < rules.parentAttrs.Len() {
+                blank += "?"
+                index += 1
+            }
+            self.numbered = blank
+        }
+        const known = texts.ByteAt(self.numbered, place)
+        if known == 110 return true
+        if known == 115 return false
+        const place32 = i32.From(place) else {
+            return false
+        }
+        const lacks = self.Lacks(rules.parentAttrs.At(place32))
+        var mark = "s"
+        if lacks {
+            mark = "n"
+        }
+        const size = text.ByteLen(self.numbered)
+        self.numbered = texts.Slice(self.numbered, 0, place) + mark +
+            texts.Slice(self.numbered, place + 1, size)
+        lacks
+    }
+
+    // Reports whether neither the device nor any device above it is of
+    // a subsystem.
+    fn OutsideOf(&self, subsystem String) bool {
+        self.chain()
+        !self.chainSubsystems.Contains(subsystem)
+    }
+
+    // Reads an attribute of the device.
+    fn Attr(&self, name String) sysValue {
+        self.AttrAt(0, name)
+    }
+
+    // Returns the position in the chain of the nearest device of a
+    // subsystem, and of a type when one is given; -1 when there is none.
+    fn ParentWith(&self, subsystem String, devType String) i32 {
+        self.chain()
+        var index = 0
+        while index < self.chainPaths.Len() {
+            const fits = devType == "" || self.chainTypes.At(index) == devType
+            if self.chainSubsystems.At(index) == subsystem && fits return index
+            index += 1
+        }
+        - 1
+    }
+
+    // Writes an attribute of the device.
+    fn WriteAttr(&self, name String, value String) Result<void, String> {
+        const path = cleanPath(self.SysPath() + "/" + name)
+        if !text.StartsWith(path, cleanPath(self.Sys) + "/") {
+            return .Err("invalid attribute " + texts.Quoted(name))
+        }
+        const known = self.attrKeys.Find("0\0" + name)
+        if known >= 0 {
+            self.attrKeys = self.attrKeys.WithoutAt(known)
+            self.attrValues = self.attrValues.WithoutAt(known)
+            const size = text.ByteLen(self.attrFound)
+            const at = unsigned(known)
+            self.attrFound = texts.Slice(self.attrFound, 0, at) +
+                texts.Slice(self.attrFound, at + 1, size)
+        }
+        const descriptor = linux.OpenToWrite(path) else error {
+            return .Err("open " + path + ": " + linux.Describe(error))
+        }
+        const written = linux.WriteSome(descriptor, bytes.FromText(value))
+        linux.CloseDescriptor(descriptor)
+        match written {
+            Ok(count): .Ok
+            Err(error): .Err("write " + path + ": " + linux.Describe(error))
+        }
+    }
+
+    // Reads an attribute of another device, named as
+    // `[subsystem/name]attribute`.
+    fn ForeignAttr(self, spec String) String {
+        const closing = text.Find(spec, "]")
+        const end = match closing {
+            Some(at): at
+            None: 0
+        }
+        if !text.StartsWith(spec, "[") || end == 0 || text.Contains(spec, "..") return ""
+        const halves = texts.Cut(texts.Slice(spec, 1, end), "/")
+        const name = texts.Slice(spec, end + 1, text.ByteLen(spec))
+        if !halves.Found || name == "" return ""
+        const class = self.Sys + "/class/" + halves.Before + "/" + halves.After + "/" + name
+        const first = readStart(class)
+        if first.found return trimmedRight(first.value)
+        const bus = self.Sys + "/bus/" + halves.Before + "/devices/" + halves.After + "/" + name
+        const second = readStart(bus)
+        if second.found return trimmedRight(second.value)
+        ""
+    }
+}
+
+// Writes an absolute path without empty or `.` parts, each `..` taking
+// away the part before it.
+fn cleanPath(path String) String {
+    const parts = texts.Split(path, 47)
+    var kept = texts.NewList()
+    var index = 0
+    while index < parts.Len() {
+        const part = parts.At(index)
+        index += 1
+        if part == "" || part == "." continue
+        if part == ".." {
+            if kept.Len() > 0 {
+                kept = kept.WithoutAt(kept.Len() - 1)
+            }
+            continue
+        }
+        kept.Append(text.Copy(part))
+    }
+    "/" + texts.Join(kept, "/")
+}
+
+fn unsigned(value i32) u64 {
+    index64(value)
+}

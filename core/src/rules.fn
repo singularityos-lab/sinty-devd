@@ -30,6 +30,22 @@ struct Rules {
     values texts.List
     // Holds the operator of each token as one digit.
     ops String
+    // Holds the key of each token as one letter, so that applying a
+    // rule compares bytes and not names.
+    codes String
+    // Tells, with one letter for each token, whether its value is
+    // compared as it is (`L`) or holds a pattern or a format (`P`).
+    kinds String
+    // Lists the names of the attributes the rules ask the devices above
+    // for, each once.
+    parentAttrs texts.List
+    // Holds, as one byte for each token, 33 more than the place of its
+    // attribute in that list; a blank for a token that asks for none,
+    // `~` for one past the first ninety names.
+    attrMarks String
+    // Holds how many tokens each rule has as one byte, 32 more than the
+    // count; `~` stands for a count the table has to be asked for.
+    counts String
     files texts.List
     labels texts.List
     gotos texts.List
@@ -46,24 +62,14 @@ struct Rules {
     }
 
     fn field(self, rule i32, which u64) i64 {
-        var offset u64 = which * 10
-        var left = rule
-        while left > 0 {
-            offset += 40
-            left -= 1
-        }
-        var value i64 = 0
+        const offset = index64(rule) * 40 + which * 10
+        var value u64 = 0
         var index u64 = 0
         while index < 10 {
-            value = value * 10
-            var digit = texts.ByteAt(self.table, offset + index) - 48
-            while digit > 0 {
-                value += 1
-                digit -= 1
-            }
+            value = value * 10 + texts.ByteAt(self.table, offset + index) - 48
             index += 1
         }
-        value
+        whole64(value)
     }
 
     // Returns the position of the first token of a rule.
@@ -73,7 +79,9 @@ struct Rules {
 
     // Counts the tokens of a rule.
     fn Tokens(self, rule i32) i64 {
-        self.field(rule, 1)
+        const mark = texts.ByteAt(self.counts, index64(rule))
+        if mark == 126 return self.field(rule, 1)
+        whole64(mark - 32)
     }
 
     // Returns the line a rule starts at.
@@ -93,12 +101,76 @@ fn noRules() Rules {
         attrs = texts.NewList()
         values = texts.NewList()
         ops = ""
+        codes = ""
+        kinds = ""
+        parentAttrs = texts.NewList()
+        attrMarks = ""
+        counts = ""
         files = texts.NewList()
         labels = texts.NewList()
         gotos = texts.NewList()
         table = ""
         Skipped = texts.NewList()
     }
+}
+
+// Turns a count into a byte offset.
+fn index64(value i32) u64 {
+    const converted = u64.From(value) else {
+        return 0
+    }
+    converted
+}
+
+// Turns a byte offset or a number read from a table into a signed one.
+fn whole64(value u64) i64 {
+    const converted = i64.From(value) else {
+        return 0
+    }
+    converted
+}
+
+// Turns a position into the index a list is read with.
+fn index32(value i64) i32 {
+    const converted = i32.From(value) else {
+        return 0
+    }
+    converted
+}
+
+// Turns a position into a byte offset.
+fn offset64(value i64) u64 {
+    const converted = u64.From(value) else {
+        return 0
+    }
+    converted
+}
+
+// Returns the letter a key of a rule is kept as: one for each key the
+// rules know, `?` for any other.
+fn keyCode(key String) String {
+    const known = " ACTION=a DEVPATH=p KERNEL=k SUBSYSTEM=s DRIVER=d NAME=n SYMLINK=l ENV=e " +
+        "CONST=c TAG=t ATTR=A SYSCTL=S TEST=T PROGRAM=P RESULT=r IMPORT=I KERNELS=K " +
+        "SUBSYSTEMS=U DRIVERS=D ATTRS=R TAGS=G OWNER=o GROUP=g MODE=m RUN=x OPTIONS=O " +
+        "LABEL=L GOTO=J "
+    const at = text.Find(known, " " + key + "=")
+    match at {
+        None: "?"
+        Some(found): texts.Slice(known, found + text.ByteLen(key) + 2, found + text.ByteLen(key) + 3)
+    }
+}
+
+// Tells whether a value is compared as it is, `L`, or holds a pattern
+// or something a device fills in, `P`.
+fn valueKind(value String) String {
+    var index u64 = 0
+    while index < text.ByteLen(value) {
+        const code = texts.ByteAt(value, index)
+        const pattern = code == 42 || code == 63 || code == 91 || code == 124
+        if pattern || code == 37 || code == 36 return "P"
+        index += 1
+    }
+    "L"
 }
 
 fn ten(value i64) String {
@@ -300,10 +372,26 @@ fn parseLine(line String) reading {
 }
 
 methods Rules {
+    // Numbers the attribute an `ATTRS` token asks for.
+    fn attrMark(&self, key String, name String) String {
+        if key != "ATTRS" return " "
+        var place = self.parentAttrs.Find(name)
+        if place < 0 {
+            place = self.parentAttrs.Len()
+            self.parentAttrs.Append(text.Copy(name))
+        }
+        if place >= 90 return "~"
+        texts.FromCode(index64(place) + 33)
+    }
+
     fn add(&self, rule reading, file String, line i64) void {
         const first = self.keys.Len()
         var index = 0
         while index < rule.keys.Len() {
+            self.codes += keyCode(rule.keys.At(index))
+            self.kinds += valueKind(rule.values.At(index))
+            const mark = self.attrMark(rule.keys.At(index), rule.attrs.At(index))
+            self.attrMarks += mark
             self.keys.Append(rule.keys.At(index))
             self.attrs.Append(rule.attrs.At(index))
             self.values.Append(rule.values.At(index))
@@ -313,19 +401,14 @@ methods Rules {
         self.files.Append(text.Copy(file))
         self.labels.Append(text.Copy(rule.label))
         self.gotos.Append(text.Copy(rule.target))
-        var start i64 = 0
-        var count i64 = 0
-        var left = first
-        while left > 0 {
-            start += 1
-            left -= 1
-        }
-        left = rule.keys.Len()
-        while left > 0 {
-            count += 1
-            left -= 1
-        }
+        const start = i64.From(first)
+        const count = i64.From(rule.keys.Len())
         self.table += ten(start) + ten(count) + ten(line) + ten(0)
+        var mark u64 = 126
+        if count < 94 {
+            mark = offset64(count) + 32
+        }
+        self.counts += texts.FromCode(mark)
     }
 
     // Reads the rules of a file's text. A rule may go on over lines that
@@ -375,16 +458,9 @@ methods Rules {
         const wanted = self.gotos.At(rule)
         if wanted == "" return 0
         var later = rule + 1
-        var number i64 = 2
-        var left = rule
-        while left > 0 {
-            number += 1
-            left -= 1
-        }
         while later < self.Len() && self.files.At(later) == self.files.At(rule) {
-            if self.labels.At(later) == wanted return number
+            if self.labels.At(later) == wanted return i64.From(later) + 1
             later += 1
-            number += 1
         }
         0
     }

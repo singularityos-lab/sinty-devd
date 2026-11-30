@@ -1,0 +1,140 @@
+package sinty.devd
+
+import linux
+import std.env
+import std.format
+import std.fs
+import std.text
+import sysfiles
+import texts
+
+fn configured(name String) String {
+    const read = env.Get(name) else {
+        return ""
+    }
+    match read {
+        None: ""
+        Some(value): text.Copy(value)
+    }
+}
+
+fn collectDevices(sys String, path String, &found texts.List) void {
+    const names = sysfiles.Children(sys + path)
+    var index = 0
+    while index < names.Len() {
+        const name = names.At(index)
+        index += 1
+        const below = path + "/" + name
+        if name == "uevent" && !isDirectory(sys + below) {
+            const status = linux.LinkStatus(sys + below) else {
+                continue
+            }
+            if status.IsRegular() {
+                found.Append(text.Copy(path))
+            }
+            continue
+        }
+        if isDirectory(sys + below) {
+            collectDevices(sys, below, &found)
+        }
+    }
+}
+
+fn quotedList(items texts.List) String {
+    var out = "["
+    var index = 0
+    while index < items.Len() {
+        if index > 0 {
+            out += " "
+        }
+        out += texts.Quoted(items.At(index))
+        index += 1
+    }
+    out + "]"
+}
+
+fn flag(value bool) String {
+    if value return "true"
+    "false"
+}
+
+fn octalText(value i64) String {
+    if value == 0 return "0"
+    var out = ""
+    var left = value
+    while left > 0 {
+        out = format.I64(left % 8) + out
+        left = left / 8
+    }
+    out
+}
+
+fn described(rules Rules, sys String, path String, host Host) String {
+    const read = FromSyspath(sys, path) else {
+        return path + ": error\n"
+    }
+    var device = read
+    device.Action = "add"
+    device.Props.Set("ACTION", "add")
+    const out = Apply(rules, &device, host)
+    var shown = path + "\n  id=" + device.ID() + " name=" + texts.Quoted(out.Name) + " owner=" +
+        texts.Quoted(out.Owner) + " group=" + texts.Quoted(out.Group) + " mode=" +
+        octalText(out.Mode) + " set=" + flag(out.ModeSet) + " prio=" +
+        format.I64(out.LinkPriority) + " persist=" + flag(out.DBPersist) + " watch=" +
+        flag(out.Watch) + "\n"
+    shown += "  run=" + quotedList(out.Run) + " builtin=" + quotedList(out.RunBuiltin) +
+        " static=" + quotedList(out.StaticNodes) + " errors=" + format.I32(out.Errors.Len()) +
+        "\n"
+    const names = device.Props.SortedNames()
+    var index = 0
+    while index < names.Len() {
+        shown += "  E " + names.At(index) + "=" + device.Props.Get(names.At(index)) + "\n"
+        index += 1
+    }
+    shown + "  tags=" + quotedList(device.SortedTags()) + " links=" +
+        quotedList(device.SortedLinks()) + "\n"
+}
+
+test "the rules of a system decide for a snapshot of its devices as the reference does" {
+    const sys = configured("DEVD_SNAPSHOT_SYS")
+    const directory = configured("DEVD_SNAPSHOT_RULES")
+    const wanted = configured("DEVD_SNAPSHOT_REFERENCE")
+    if sys == "" || directory == "" || wanted == "" return
+    const rules = LoadDirs(texts.Split(directory, 58))
+    var host = NewHost()
+    host.Dry = true
+    host.Run = scratch() + "/devd-empty-db"
+    var paths = texts.NewList()
+    collectDevices(sys, "/devices", &paths)
+    const ordered = paths.Sorted()
+    var out = ""
+    var index = 0
+    const stage = configured("DEVD_SNAPSHOT_STAGE")
+    while index < ordered.Len() {
+        if stage == "" {
+            out += described(rules, sys, ordered.At(index), host)
+        }
+        if stage == "read" {
+            const read = FromSyspath(sys, ordered.At(index))
+            match read {
+                Ok(device): {}
+                Err(reason): {}
+            }
+        }
+        if stage == "apply" {
+            const applied = described(rules, sys, ordered.At(index), host)
+            if applied == "" {
+                out += "x"
+            }
+        }
+        index += 1
+    }
+    if stage != "" return
+    const reference = fs.ReadTextSync(wanted, 268435456) else {
+        panic("no reference")
+    }
+    if out != reference {
+        keep("devd-snapshot.txt", out)
+    }
+    expect(out == reference)
+}
