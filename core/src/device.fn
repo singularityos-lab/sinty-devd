@@ -491,8 +491,8 @@ methods Device {
 
     // Writes an attribute of the device.
     fn WriteAttr(&self, name String, value String) Result<void, String> {
-        const path = cleanPath(self.SysPath() + "/" + name)
-        if !text.StartsWith(path, cleanPath(self.Sys) + "/") {
+        const path = texts.CleanPath("/" + self.SysPath() + "/" + name)
+        if !text.StartsWith(path, texts.CleanPath("/" + self.Sys) + "/") {
             return .Err("invalid attribute " + texts.Quoted(name))
         }
         const known = self.attrKeys.Find("0\0" + name)
@@ -537,33 +537,6 @@ methods Device {
     }
 }
 
-// Writes an absolute path without empty or `.` parts, each `..` taking
-// away the part before it.
-fn cleanPath(path String) String {
-    const parts = texts.Split(path, 47)
-    var kept = texts.NewList()
-    var index = 0
-    while index < parts.Len() {
-        const part = parts.At(index)
-        index += 1
-        if part == "" || part == "." continue
-        if part == ".." {
-            if kept.Len() > 0 {
-                kept = kept.WithoutAt(kept.Len() - 1)
-            }
-            continue
-        }
-        kept.Append(text.Copy(part))
-    }
-    "/" + texts.Join(kept, "/")
-}
-
 fn unsigned(value i32) u64 {
     index64(value)
-}
-
-// Writes an absolute path without empty or `.` parts, each `..` taking
-// away the part before it.
-fn CleanPath(path String) String {
-    cleanPath(path)
 }

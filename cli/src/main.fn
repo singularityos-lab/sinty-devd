@@ -302,7 +302,7 @@ fn pathOfNode(node String) Result<String, String> {
     const target = linux.ReadLink("/sys/dev/" + kind + "/" + numbers) else {
         return .Err(node + " is not a device node")
     }
-    const resolved = devd.CleanPath("/sys/dev/" + kind + "/" + target)
+    const resolved = texts.CleanPath("/sys/dev/" + kind + "/" + target)
     .Ok(texts.Slice(resolved, 4, text.ByteLen(resolved)))
 }
 

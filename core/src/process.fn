@@ -54,8 +54,8 @@ fn NewManager() Manager {
 
 // Writes the path from a directory to a target, both absolute.
 fn relative(directory String, target String) String {
-    const from = texts.Split(cleanPath(directory), 47)
-    const to = texts.Split(cleanPath(target), 47)
+    const from = texts.Split(texts.CleanPath("/" + directory), 47)
+    const to = texts.Split(texts.CleanPath("/" + target), 47)
     var shared = 1
     while shared < from.Len() && shared < to.Len() && from.At(shared) == to.At(shared) {
         shared += 1
@@ -118,7 +118,7 @@ methods Manager {
             Err(error): {}
             Ok(pointed): {
                 if pointed == target return
-                const existing = cleanPath(directory + "/" + pointed)
+                const existing = texts.CleanPath("/" + directory + "/" + pointed)
                 const yields = priority <= linkPriority(self.Host.Run, existing)
                 if existing != node && yields && sysfiles.Exists(existing) return
             }
@@ -262,7 +262,7 @@ methods Manager {
             const pointed = linux.ReadLink(name) else {
                 continue
             }
-            if cleanPath(sysfiles.Parent(name) + "/" + pointed) == device.DevNode {
+            if texts.CleanPath("/" + sysfiles.Parent(name) + "/" + pointed) == device.DevNode {
                 // A link that is gone already needs no removing.
                 discard fs.RemoveFile(name)
             }
