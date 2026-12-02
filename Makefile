@@ -2,6 +2,7 @@ BIN := sinty-devadm
 DAEMON := sinty-devd
 PREFIX ?= /usr
 FOUNDATION ?= foundation
+OUT ?= build
 FOUNDATIONC ?= foundationc
 
 .PHONY: all build test check install clean
@@ -9,21 +10,20 @@ FOUNDATIONC ?= foundationc
 all: build
 
 build:
-	$(FOUNDATION) build cli -o $(BIN)
-	$(FOUNDATION) build . -o $(DAEMON)
+	$(FOUNDATION) build . -o $(OUT)
 
 test:
-	cd core && $(FOUNDATION) test .
+	$(FOUNDATION) test .
 
 check:
-	$(FOUNDATIONC) format --check . && $(FOUNDATIONC) lint .
-	cd core && $(FOUNDATIONC) format --check . && $(FOUNDATIONC) lint .
-	cd cli && $(FOUNDATIONC) format --check . && $(FOUNDATIONC) lint .
+	$(FOUNDATIONC) format --check core && $(FOUNDATIONC) lint core
+	$(FOUNDATIONC) format --check sinty-devadm && $(FOUNDATIONC) lint sinty-devadm
+	$(FOUNDATIONC) format --check sinty-devd && $(FOUNDATIONC) lint sinty-devd
 
 install: build
-	install -Dm755 $(BIN) $(DESTDIR)$(PREFIX)/bin/$(BIN)
-	install -Dm755 $(DAEMON) $(DESTDIR)$(PREFIX)/libexec/$(DAEMON)
+	install -Dm755 $(OUT)/$(BIN) $(DESTDIR)$(PREFIX)/bin/$(BIN)
+	install -Dm755 $(OUT)/$(DAEMON) $(DESTDIR)$(PREFIX)/libexec/$(DAEMON)
 	install -Dm644 packaging/sinty-devd.service $(DESTDIR)$(PREFIX)/lib/systemd/system/sinty-devd.service
 
 clean:
-	rm -f $(BIN) $(DAEMON)
+	rm -rf $(OUT)

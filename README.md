@@ -70,7 +70,7 @@ reference kept in a file.
 
 ## Build
 
-    make build            # ./sinty-devd and ./sinty-devadm
+    make build            # build/sinty-devd and build/sinty-devadm
     make test
     make check            # formatting and lint
 
