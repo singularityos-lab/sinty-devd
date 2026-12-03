@@ -1,0 +1,92 @@
+package sinty.devd
+
+import linux
+import texts
+
+// Tells how wide an axis of an input device is, in millimetres; -1 when
+// the device does not say.
+fn axisSize(node String, axis u32) i32 {
+    const descriptor = linux.OpenInput(node, false) else { return -1 }
+    const read = linux.ReadAxis(descriptor, axis)
+    linux.CloseDescriptor(descriptor)
+    const range = read else { return -1 }
+    if range.Resolution <= 0 || range.Maximum <= range.Minimum return -1
+    (range.Maximum - range.Minimum) / range.Resolution
+}
+
+fn axisField(word String, current i32) i32 {
+    if word == "-" return current
+    const value = wholeNumber(word)
+    const narrowed = i32.From(value) else { return current }
+    narrowed
+}
+
+// Gives keys of an input device other meanings and changes the ranges of
+// its axes. `keys` holds "scancode code" lines; `axes` holds "axis min max
+// resolution fuzz flat" lines where `-` leaves a value as it is. Stops at
+// the first key the device refuses, and then leaves the axes alone.
+fn remapInput(node String, keys String, axes String) bool {
+    const descriptor = linux.OpenInput(node, true) else { return false }
+    const pairs = texts.Lines(keys)
+    var index = 0
+    while index < pairs.Len() {
+        const fields = texts.Fields(pairs.At(index))
+        index += 1
+        if fields.Len() < 2 continue
+        const scancode = u32.From(wholeNumber(fields.At(0))) else { continue }
+        const code = u32.From(wholeNumber(fields.At(1))) else { continue }
+        const changed = linux.SetKeyCode(descriptor, scancode, code)
+        match changed {
+            Ok: {}
+            Err(error): {
+                discard error
+                linux.CloseDescriptor(descriptor)
+                return false
+            }
+        }
+    }
+    const ranges = texts.Lines(axes)
+    index = 0
+    while index < ranges.Len() {
+        const fields = texts.Fields(ranges.At(index))
+        index += 1
+        if fields.Len() < 1 continue
+        const axis = u32.From(wholeNumber(fields.At(0))) else { continue }
+        const read = linux.ReadAxis(descriptor, axis)
+        const range = read else { continue }
+        var wanted = range
+        if fields.Len() > 1 {
+            wanted.Minimum = axisField(fields.At(1), wanted.Minimum)
+        }
+        if fields.Len() > 2 {
+            wanted.Maximum = axisField(fields.At(2), wanted.Maximum)
+        }
+        if fields.Len() > 3 {
+            wanted.Resolution = axisField(fields.At(3), wanted.Resolution)
+        }
+        if fields.Len() > 4 {
+            wanted.Fuzz = axisField(fields.At(4), wanted.Fuzz)
+        }
+        if fields.Len() > 5 {
+            wanted.Flat = axisField(fields.At(5), wanted.Flat)
+        }
+        // A range the device refuses keeps its old value, as nothing reads it back.
+        discard linux.WriteAxis(descriptor, axis, wanted)
+    }
+    linux.CloseDescriptor(descriptor)
+    true
+}
+
+// Returns the address a network card was made with, or the empty text
+// when it has none or cannot be asked.
+fn permanentAddress(name String) String {
+    const address = linux.PermanentAddress(name) else { return "" }
+    address
+}
+
+// Tells whether every device of the btrfs file system a node belongs to
+// is there; one that cannot be asked counts as there.
+fn btrfsReady(node String) bool {
+    const ready = linux.BtrfsDeviceReady(node) else { return true }
+    ready
+}

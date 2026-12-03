@@ -1,0 +1,366 @@
+package sinty.devd
+
+import linux
+import std.text
+import texts
+
+// The hardware database: a trie of modalias patterns kept in one file.
+// Texts read from it carry each raw byte as one code point, the byte
+// itself below 128 and 256 plus the byte above, so that matching stays
+// byte for byte.
+struct hwdbFile {
+    image own linux.FileImage
+    nodeSize u64
+    childSize u64
+    valueSize u64
+    root u64
+
+    fn word(self, offset u64) u64 {
+        self.image.Word64(offset)
+    }
+
+    fn isNode(self, offset u64) bool {
+        offset + 24 <= self.image.Len()
+    }
+
+    fn children(self, node u64) u64 {
+        u64.From(self.image.Byte(node + 8))
+    }
+
+    // Returns the text at an offset up to its terminating zero, or the
+    // empty text when it has none.
+    fn text(self, offset u64) String {
+        const size = self.image.Len()
+        var at = offset
+        var ascii = true
+        while at < size {
+            const byte = self.image.Byte(at)
+            if byte == 0 break
+            if byte >= 128 {
+                ascii = false
+            }
+            at += 1
+        }
+        if at >= size || at == offset return ""
+        if ascii {
+            const raw = self.image.Read(offset, at - offset) else { return "" }
+            const plain = raw.Text() else { return "" }
+            return plain
+        }
+        var out = ""
+        var index = offset
+        while index < at {
+            out += texts.FromCode(hwdbCode(u64.From(self.image.Byte(index))))
+            index += 1
+        }
+        out
+    }
+
+    // Returns the node a letter leads to from a node, or zero.
+    fn child(self, node u64, letter u64) u64 {
+        const count = self.children(node)
+        var index u64 = 0
+        while index < count {
+            const entry = node + self.nodeSize + index * self.childSize
+            if entry + 16 > self.image.Len() return 0
+            if hwdbCode(u64.From(self.image.Byte(entry))) == letter {
+                const target = self.word(entry + 8)
+                if self.isNode(target) return target
+                return 0
+            }
+            index += 1
+        }
+        0
+    }
+
+    fn values(self, node u64) String {
+        const base = node + self.nodeSize + self.children(node) * self.childSize
+        const count = self.word(node + 16)
+        var index u64 = 0
+        var lines = ""
+        while index < count {
+            const entry = base + index * self.valueSize
+            if entry + 16 > self.image.Len() break
+            const key = self.text(self.word(entry))
+            index += 1
+            if !text.StartsWith(key, " ") continue
+            const value = self.text(self.word(entry + 8))
+            const name = hwdbPrintable(texts.Slice(key, 1, text.ByteLen(key)))
+            lines += name + "=" + hwdbPrintable(value) + "\n"
+        }
+        lines
+    }
+
+    // Walks every pattern below a node and adds the values of those that
+    // match what is left of the key.
+    fn patterns(self, node u64, skip u64, before String, search String) String {
+        const prefix = self.text(self.word(node))
+        const pattern = before + texts.Slice(prefix, skip, text.ByteLen(prefix))
+        var lines = ""
+        const count = self.children(node)
+        var index u64 = 0
+        while index < count {
+            const entry = node + self.nodeSize + index * self.childSize
+            if entry + 16 > self.image.Len() break
+            const target = self.word(entry + 8)
+            if self.isNode(target) {
+                const letter = texts.FromCode(hwdbCode(u64.From(self.image.Byte(entry))))
+                lines += self.patterns(target, 0, pattern + letter, search)
+            }
+            index += 1
+        }
+        if self.word(node + 16) > 0 && hwdbMatch(pattern, 0, search, 0) {
+            lines += self.values(node)
+        }
+        lines
+    }
+
+    fn wildcards(self, node u64, key String, at u64) String {
+        var out = ""
+        const star = self.child(node, 42)
+        if star != 0 {
+            out += self.patterns(star, 0, "*", hwdbRest(key, at))
+        }
+        const one = self.child(node, 63)
+        if one != 0 {
+            out += self.patterns(one, 0, "?", hwdbRest(key, at))
+        }
+        const class = self.child(node, 91)
+        if class != 0 {
+            out += self.patterns(class, 0, "[", hwdbRest(key, at))
+        }
+        out
+    }
+
+    // Walks the prefix of a node along the key from `at`: tells how far
+    // the key got, and the matches when a wildcard in the prefix ends the
+    // walk.
+    fn prefixStep(self, node u64, key String, at u64) hwdbStep {
+        const prefixOffset = self.word(node)
+        if prefixOffset == 0 return hwdbStep { at = at done = false out = "" }
+        const size = text.ByteLen(key)
+        var place = at
+        var index u64 = 0
+        var coded u64 = 0
+        while prefixOffset + index < self.image.Len() {
+            const letter = hwdbCode(u64.From(self.image.Byte(prefixOffset + index)))
+            if letter == 0 break
+            if letter == 42 || letter == 63 || letter == 91 {
+                const tail = self.patterns(node, coded, "", hwdbRest(key, place))
+                return hwdbStep { at = place done = true out = tail }
+            }
+            if place >= size return hwdbStep { at = place done = true out = "" }
+            const next = texts.RuneAt(key, place)
+            if letter != next.Code return hwdbStep { at = place done = true out = "" }
+            place += next.Width
+            coded += next.Width
+            index += 1
+        }
+        hwdbStep { at = place done = false out = "" }
+    }
+
+    fn lookup(self, key String) String {
+        var out = ""
+        const size = text.ByteLen(key)
+        var node = self.root
+        var at u64 = 0
+        while node != 0 && self.isNode(node) {
+            const step = self.prefixStep(node, key, at)
+            if step.done return out + step.out
+            at = step.at
+            out += self.wildcards(node, key, at)
+            if at >= size return out + self.values(node)
+            const next = texts.RuneAt(key, at)
+            node = self.child(node, next.Code)
+            at += next.Width
+        }
+        out
+    }
+}
+
+// How far a walk along a node prefix got, and whether it ended there.
+struct hwdbStep {
+    at u64
+    done bool
+    out String
+}
+
+fn hwdbRest(key String, from u64) String {
+    const size = text.ByteLen(key)
+    if from >= size return ""
+    texts.Slice(key, from, size)
+}
+
+fn hwdbCode(byte u64) u64 {
+    if byte < 128 return byte
+    byte + 256
+}
+
+// Writes a text of the database the way a property carries it: every
+// byte outside ASCII becomes a question mark.
+fn hwdbPrintable(value String) String {
+    var out = ""
+    const size = text.ByteLen(value)
+    var at u64 = 0
+    while at < size {
+        const rune = texts.RuneAt(value, at)
+        if rune.Code >= 128 {
+            out += "?"
+        }
+        if rune.Code < 128 {
+            out += texts.FromCode(rune.Code)
+        }
+        at += rune.Width
+    }
+    out
+}
+
+// Turns a key into the coding the database texts use.
+fn hwdbKey(value String) String {
+    var out = ""
+    const size = text.ByteLen(value)
+    var index u64 = 0
+    while index < size {
+        out += texts.FromCode(hwdbCode(texts.ByteAt(value, index)))
+        index += 1
+    }
+    out
+}
+
+// Opens a hardware database.
+fn openHwdb(path String) Result<own hwdbFile, linux.Error> {
+    const image = linux.MapFile(path, 1073741824) else error { return .Err(error) }
+    if image.Len() < 80 return .Err(.Invalid)
+    const magic = "KSLPHHRH"
+    var index u64 = 0
+    while index < 8 {
+        if u64.From(image.Byte(index)) != texts.ByteAt(magic, index) return .Err(.Invalid)
+        index += 1
+    }
+    const nodeSize = image.Word64(32)
+    const childSize = image.Word64(40)
+    const valueSize = image.Word64(48)
+    const root = image.Word64(56)
+    const small = nodeSize < 24 || childSize < 16 || valueSize < 16
+    if small || root >= image.Len() return .Err(.Invalid)
+    .Ok(own hwdbFile {
+        image = image
+        nodeSize = nodeSize
+        childSize = childSize
+        valueSize = valueSize
+        root = root
+    })
+}
+
+// Tells where a `[...]` class that starts after its bracket ends and
+// whether a code is in it; `end` is zero when the class is not closed.
+struct hwdbClass {
+    end u64
+    inside bool
+}
+
+fn hwdbClassAt(pattern String, start u64, code u64) hwdbClass {
+    const size = text.ByteLen(pattern)
+    var at = start
+    var negate = false
+    if at < size {
+        const opening = texts.ByteAt(pattern, at)
+        if opening == 33 || opening == 94 {
+            negate = true
+            at += 1
+        }
+    }
+    var inside = false
+    var first = true
+    while at < size {
+        var low = texts.RuneAt(pattern, at)
+        if low.Code == 93 && !first {
+            const matched = if negate { !inside } else { inside }
+            return hwdbClass { end = at + 1 inside = matched }
+        }
+        first = false
+        if low.Code == 92 && at + 1 < size {
+            at += 1
+            low = texts.RuneAt(pattern, at)
+        }
+        at += low.Width
+        var high = low.Code
+        const dash = at + 1 < size && texts.ByteAt(pattern, at) == 45 &&
+            texts.ByteAt(pattern, at + 1) != 93
+        if dash {
+            at += 1
+            var upper = texts.RuneAt(pattern, at)
+            if upper.Code == 92 && at + 1 < size {
+                at += 1
+                upper = texts.RuneAt(pattern, at)
+            }
+            high = upper.Code
+            at += upper.Width
+        }
+        if code >= low.Code && code <= high {
+            inside = true
+        }
+    }
+    hwdbClass { end = 0 inside = false }
+}
+
+// Matches what follows a run of `*` against every tail of the name.
+fn hwdbStar(pattern String, from u64, name String, start u64) bool {
+    const size = text.ByteLen(pattern)
+    const length = text.ByteLen(name)
+    var at = from
+    while at < size && texts.ByteAt(pattern, at) == 42 {
+        at += 1
+    }
+    if at == size return true
+    var tail = start
+    while tail <= length {
+        if hwdbMatch(pattern, at, name, tail) return true
+        if tail == length break
+        const step = texts.RuneAt(name, tail).Width
+        tail += step
+    }
+    false
+}
+
+// Matches a shell pattern against a name the way fnmatch does without
+// flags: `*` takes any run, slashes too, `?` one character, `[...]` a
+// class that `!` or `^` turns around, and a backslash quotes.
+fn hwdbMatch(pattern String, from u64, name String, start u64) bool {
+    const size = text.ByteLen(pattern)
+    const length = text.ByteLen(name)
+    var at = from
+    var place = start
+    while at < size {
+        if texts.ByteAt(pattern, at) == 42 return hwdbStar(pattern, at, name, place)
+        if place >= length return false
+        const current = texts.RuneAt(name, place)
+        const next = hwdbSingle(pattern, at, current.Code)
+        if next == 0 return false
+        at = next
+        place += current.Width
+    }
+    place == length
+}
+
+// Matches one character of a name against the pattern element at `at`
+// and returns where the next element starts, or zero when it does not
+// match.
+fn hwdbSingle(pattern String, at u64, code u64) u64 {
+    const letter = texts.ByteAt(pattern, at)
+    if letter == 63 return at + texts.RuneAt(pattern, at).Width
+    if letter == 91 {
+        const class = hwdbClassAt(pattern, at + 1, code)
+        if class.end != 0 {
+            if !class.inside return 0
+            return class.end
+        }
+    }
+    var from = at
+    if letter == 92 && at + 1 < text.ByteLen(pattern) {
+        from = at + 1
+    }
+    const literal = texts.RuneAt(pattern, from)
+    if literal.Code != code return 0
+    from + literal.Width
+}

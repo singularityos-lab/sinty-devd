@@ -5,21 +5,6 @@ import std.text
 import sysfiles
 import texts
 
-extern c fn hwdbLookupNative(
-    path String,
-    key String,
-    &code i32
-) String as devd_hwdb_lookup
-extern c fn axisSizeNative(node String, axis u32) i32 as devd_axis_size
-extern c fn keyboardNative(
-    node String,
-    keys String,
-    axes String,
-    &failed u32
-) i32 as devd_keyboard
-extern c fn permanentAddressNative(name String) String as devd_permanent_address
-extern c fn btrfsReadyNative(node String) i32 as devd_btrfs_ready
-
 // What a builtin found out about a device.
 struct finding {
     props sysfiles.Settings
@@ -181,9 +166,9 @@ fn hwdbBuiltin(host Host, arguments texts.List, &device Device) finding {
         if modalias == "" return nothing()
         key = prefix + modalias
     }
-    var code i32 = 0
-    const lines = hwdbLookupNative(host.HWDB, key, &code)
-    if code != 0 || lines == "" return nothing()
+    const database = openHwdb(host.HWDB) else { return nothing() }
+    const lines = database.lookup(hwdbKey(key))
+    if lines == "" return nothing()
     var props = sysfiles.NoSettings()
     readUevent(&props, lines)
     found($props)

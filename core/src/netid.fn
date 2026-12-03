@@ -166,7 +166,7 @@ fn onboardIndex(&device Device, pci i32) i64 {
 
 fn macAddress(&device Device) String {
     if valueAt(&device, 0, "addr_assign_type") == "0" return valueAt(&device, 0, "address")
-    permanentAddressNative(device.SysName)
+    permanentAddress(device.SysName)
 }
 
 // Works out the names a network interface can keep across boots: from

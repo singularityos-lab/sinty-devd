@@ -67,7 +67,7 @@ fn btrfs(arguments texts.List) finding {
     if arguments.Len() < 2 || arguments.At(0) != "ready" return nothing()
     var props = sysfiles.NoSettings()
     var ready = "1"
-    if btrfsReadyNative(arguments.At(1)) == 0 {
+    if !btrfsReady(arguments.At(1)) {
         ready = "0"
     }
     props.Set("ID_BTRFS_READY", ready)
@@ -128,8 +128,7 @@ fn keyboard(device Device) finding {
         }
     }
     if keys == "" && axes == "" return found($none)
-    var failed u32 = 0
-    if keyboardNative(device.DevNode, keys, axes, &failed) != 0 return nothing()
+    if !remapInput(device.DevNode, keys, axes) return nothing()
     found($none)
 }
 

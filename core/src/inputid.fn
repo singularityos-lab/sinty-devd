@@ -212,11 +212,11 @@ fn inputID(&device Device) finding {
     }
     const node = device.DevNode != "" && text.StartsWith(device.SysName, "event")
     if node && sized(props) {
-        const width = axisSizeNative(device.DevNode, 0)
+        const width = axisSize(device.DevNode, 0)
         if width >= 0 {
             props.Set("ID_INPUT_WIDTH_MM", format.I32(width))
         }
-        const height = axisSizeNative(device.DevNode, 1)
+        const height = axisSize(device.DevNode, 1)
         if height >= 0 {
             props.Set("ID_INPUT_HEIGHT_MM", format.I32(height))
         }
