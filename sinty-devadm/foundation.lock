@@ -1,9 +1,9 @@
 format foundation.lock/v1
 root sinty.devadm 1.0.0
 target linux
-package linux 0.1.48 sha256:846a42f63bad7f616ca014f0ae6982b6533c4b643cebb2b289f2f0b27afbd05f registry foundation
-package sinty.devd 1.0.0 sha256:c22bbbed76a56a1c7e56120b36e9e794073e72f302a8491d16975c01c1820dd3 path ../core
-package sysfiles 0.1.4 sha256:42a8ae093b0347f722a16675e0971a493ee6a2648b5ace4b9e16516883fa171a registry foundation
+package linux 0.2.3 sha256:ae323bd81ab1fd85622be648391e1d5c337015aefcea26d5fc11347dc3585752 registry foundation
+package sinty.devd 1.0.0 sha256:aae7e6ec869238b82d53d0e97e2a73143ce8ab483ac4a14341670ee7820378f9 path ../core
+package sysfiles 0.1.5 sha256:be21c7606b41621a88bd5ba5298d55ed69b616302b321cd05861dfc69a7d67a3 registry foundation
 package texts 0.1.12 sha256:710e8f7967aab038677ca0b43d8e9c177cdc8e8055352593f8875a2b720a1ee4 registry foundation
 edge linux texts
 edge sinty.devadm linux
